@@ -1,0 +1,76 @@
+# Absensi QR · Mitra10 Pasar Baru
+
+Aplikasi web ringan untuk absensi karyawan dengan QR. Dibuka dari HP lewat browser (bisa dipasang ke layar utama seperti aplikasi), tanpa perlu Play Store.
+
+## Cara kerja
+
+| Siapa | Yang dilakukan |
+|---|---|
+| **Karyawan** | Punya QR pribadi yang tetap (di HP dan di ID card). Saat datang dan pulang, tunjukkan QR ke **tablet di pintu karyawan**. Scan pertama = masuk, scan berikutnya = pulang. Tablet memotret setiap scan untuk mencegah titip absen. |
+| **Karyawan** | Melihat jadwal bulanan, mengajukan tukar jadwal / cuti / sakit / izin / koreksi absen / lembur. Setelah diajukan, HP menampilkan **QR pengajuan**. |
+| **Atasan langsung** | Memindai QR pengajuan di HP pemohon lalu menekan Setujui / Tolak. Bila sedang di luar, bisa memutuskan dari daftar. Bila tidak direspons 2 hari, atasan berikutnya bisa memutuskan. Jadwal otomatis berubah saat disetujui. |
+| **HR & Store Manager** | Mengelola karyawan dan atasannya, membuat kode aktivasi, mencetak ID card QR, menyusun & menerbitkan jadwal bulanan, mendaftarkan tablet, melihat rekap + foto scan, mengunduh Excel, melihat audit log. |
+
+Rantai approval: **Staff → Team Leader → Manager → Store Manager (Erik Wijaya)**. HR bisa menjadi atasan Team Leader/Staff bila diatur begitu.
+
+### Batasan akses per peran
+
+| | Staff | Team Leader | Manager | HR | Store Manager |
+|---|:-:|:-:|:-:|:-:|:-:|
+| QR, jadwal & absen sendiri, pengajuan | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Lihat jadwal, kehadiran & rekap bawahan | | tim sendiri | semua di bawahnya | seluruh toko | seluruh toko |
+| Menyetujui pengajuan | | bawahan langsung | bawahan langsung | bawahan langsung | bawahan langsung |
+| Kelola karyawan, jadwal, tablet, pengaturan, audit log | | | | ✓ | ✓ |
+| Mengubah data Store Manager | | | | | ✓ |
+
+Semua batasan ini dijaga di **database** (Row Level Security Supabase), bukan hanya di tampilan, jadi tidak bisa diakali dari HP.
+
+## Menyiapkan aplikasi (sekali saja, ±30 menit)
+
+Yang dibutuhkan: akun **Supabase** (database, gratis) dan akun **Vercel** atau **Netlify** (hosting, gratis). Keduanya bisa daftar memakai akun GitHub.
+
+### 1. Buat database di Supabase
+1. Buka https://supabase.com → **Start your project** → masuk dengan GitHub.
+2. **New project**: nama `absensi-mitra10`, buat password database (simpan baik-baik), Region **Southeast Asia (Singapore)**.
+3. Setelah project siap, buka **SQL Editor** → **New query**, salin seluruh isi file [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql), tempel, lalu **Run**. Harus muncul “Success”.
+4. Buka **Authentication → Sign In / Providers → Email**, matikan **Confirm email**, lalu **Save**. (Karyawan login dengan NIK, bukan email sungguhan.)
+5. Kembali ke **SQL Editor**, jalankan (ganti NIK dengan NIK Anda):
+   ```sql
+   select bootstrap_store_manager('NIK-ANDA', 'Erik Wijaya');
+   ```
+   Hasilnya **kode aktivasi 8 huruf** untuk akun Store Manager. Catat.
+6. Buka **Project Settings → API Keys** (atau **Data API**), catat **Project URL** dan **anon / publishable key**. Kunci ini memang boleh berada di aplikasi; yang **tidak boleh** dibagikan adalah `service_role` / secret key dan password database.
+
+### 2. Online-kan aplikasi (Vercel)
+1. Buka https://vercel.com → masuk dengan GitHub → **Add New → Project** → pilih repo ini.
+2. Di **Environment Variables** isi:
+   - `VITE_SUPABASE_URL` = Project URL dari langkah 1.6
+   - `VITE_SUPABASE_ANON_KEY` = anon / publishable key dari langkah 1.6
+3. **Deploy**. Anda mendapat alamat seperti `https://absensi-mitra10.vercel.app`. (Alamat harus **https** agar kamera bisa dipakai.)
+
+Netlify/Cloudflare Pages juga bisa: build command `npm run build`, folder hasil `dist`, isi dua variabel yang sama.
+
+### 3. Mulai pakai
+1. Buka alamat aplikasi → **Aktivasi akun** → isi NIK dan kode dari langkah 1.5 → buat kata sandi.
+2. **Menu → Karyawan**: tambahkan karyawan beserta **atasan langsungnya**, lalu **Buat kode aktivasi** untuk masing-masing. Karyawan cukup memindai QR aktivasi dengan kamera HP.
+3. **Menu → Karyawan** → centang karyawan → **Cetak ID card QR**.
+4. **Menu → Tablet pintu → Daftarkan**, lalu pindai QR yang muncul dengan tablet di pintu. Tablet langsung menjadi pemindai.
+5. **Menu → Susun jadwal**: isi jadwal bulan depan (pilih shift lalu ketuk sel; “Isi dari pola bulan lalu” untuk mempercepat), **Simpan**, lalu **Terbitkan**.
+
+## Tablet di pintu
+- Tablet Android dengan kamera depan, Chrome, selalu dicas dan tersambung Wi-Fi.
+- Bila internet putus, scan disimpan di tablet dan dikirim otomatis saat online (jam scan asli tetap dipakai).
+- Foto scan disimpan 90 hari (bisa diubah di **Pengaturan**), data absen tetap selamanya.
+
+## Aturan perhitungan
+- **Telat**: masuk lebih dari 5 menit (bisa diubah) setelah jam mulai shift.
+- **Pulang cepat**: scan pulang sebelum jam selesai shift. Shift malam yang lewat tengah malam dihitung benar.
+- **Alpa**: hari kerja yang sudah lewat tanpa absen masuk dan tanpa cuti/sakit/izin yang disetujui.
+- Scan yang sama dalam 2 menit dianggap scan ganda dan diabaikan.
+- Jam shift awal: Pagi 07–15, Siang 13–21, Malam 21–05 (ubah di **Pengaturan**). Jatah cuti awal 12 hari/tahun per karyawan.
+
+## Untuk pengembang
+- `npm install`, salin `.env.example` → `.env`, `npm run dev`.
+- Teknologi: Preact + Vite (±100 KB gzip), Supabase (PostgreSQL + Auth), `qr-scanner`, `qrcode`. PWA dengan service worker sederhana.
+- Seluruh aturan bisnis ada di `supabase/migrations/0001_init.sql` (fungsi RPC + RLS).
+- Pengujian lokal tanpa Supabase: lihat [`dev/README.md`](dev/README.md).

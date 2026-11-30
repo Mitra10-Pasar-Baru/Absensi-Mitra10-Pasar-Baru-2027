@@ -1,0 +1,31 @@
+{
+  "name": "absensi-mitra10-pasar-baru",
+  "version": "0.1.0",
+  "description": "Absensi karyawan via QR - Mitra10 Pasar Baru",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/erikwijaya201-code/Absensi-Mitra10-Pasar-Baru-2027.git"
+  },
+  "license": "UNLICENSED",
+  "bugs": {
+    "url": "https://github.com/erikwijaya201-code/Absensi-Mitra10-Pasar-Baru-2027/issues"
+  },
+  "homepage": "https://github.com/erikwijaya201-code/Absensi-Mitra10-Pasar-Baru-2027#readme",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
+    "preact": "^10.29.8",
+    "qr-scanner": "^1.4.2",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "vite": "^8.4.0"
+  },
+  "private": true,
+  "type": "module"
+}
