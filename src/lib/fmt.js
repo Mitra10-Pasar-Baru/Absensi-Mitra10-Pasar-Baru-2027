@@ -33,7 +33,7 @@ export const REQ_LABEL = {
   tukar_jadwal: 'Tukar jadwal', cuti: 'Cuti', sakit: 'Sakit', izin: 'Izin', koreksi_absen: 'Koreksi absen', lembur: 'Lembur',
 };
 export const STATUS = {
-  pending: ['Menunggu', 'p-warn'], approved: ['Disetujui', 'p-ok'], rejected: ['Ditolak', 'p-bad'], cancelled: ['Dibatalkan', 'p-muted'],
+  pending: ['Menunggu', 'badge-warning'], approved: ['Disetujui', 'badge-success'], rejected: ['Ditolak', 'badge-error'], cancelled: ['Dibatalkan', 'badge-neutral'],
 };
 
 export function reqSummary(r) {
@@ -48,15 +48,17 @@ export function reqSummary(r) {
 
 export const initials = (name = '') => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 
-export function downloadCsv(filename, rows) {
-  const esc = (v) => { const s = v == null ? '' : String(v); return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  // Pemisah ';' + BOM agar langsung rapi saat dibuka Excel dengan pengaturan Indonesia.
-  const csv = '﻿' + rows.map((r) => r.map(esc).join(';')).join('\r\n');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+// Ekspor ke file Excel (.xlsx) dengan SheetJS. Dimuat hanya saat dibutuhkan agar aplikasi tetap ringan.
+export async function downloadXlsx(filename, sheets) {
+  const XLSX = await import('xlsx');
+  const wb = XLSX.utils.book_new();
+  for (const [name, rows] of Object.entries(sheets)) {
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols'] = rows[0].map((_, c) => ({ wch: Math.min(40, Math.max(8, ...rows.map((r) => String(r[c] ?? '').length + 2))) }));
+    ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length - 1, c: rows[0].length - 1 } }) };
+    XLSX.utils.book_append_sheet(wb, ws, name.slice(0, 31));
+  }
+  XLSX.writeFile(wb, filename, { compression: true });
 }
 
 // Diri sendiri + semua bawahan (langsung & tidak langsung) dari daftar karyawan.

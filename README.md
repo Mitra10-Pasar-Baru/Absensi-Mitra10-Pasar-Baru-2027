@@ -71,6 +71,12 @@ Netlify/Cloudflare Pages juga bisa: build command `npm run build`, folder hasil 
 
 ## Untuk pengembang
 - `npm install`, salin `.env.example` → `.env`, `npm run dev`.
-- Teknologi: Preact + Vite (±100 KB gzip), Supabase (PostgreSQL + Auth), `qr-scanner`, `qrcode`. PWA dengan service worker sederhana.
+- Teknologi:
+  - **Tampilan**: Preact (dengan lapisan kompatibel React) + Tailwind CSS 4 + DaisyUI 5 (tema `mitra` terang/gelap) + Lucide Icons.
+  - **QR**: html5-qrcode untuk memindai lewat kamera, `qrcode` untuk membuat QR karyawan, QR pengajuan, dan QR aktivasi.
+  - **Kinerja & HP**: vite-plugin-pwa (bisa dipasang, file aplikasi tersimpan untuk offline), TanStack Query (cache data), Dexie/IndexedDB (antrean scan tablet saat offline).
+  - **Fitur pendukung**: FullCalendar (kalender jadwal pribadi), SheetJS (unduh rekap .xlsx: sheet Rekap + Detail harian), Supabase (login, database, foto scan).
+  - Halaman berat (jadwal, rekap, approval, tablet, menu HR) dimuat terpisah saat dibuka, jadi pembukaan pertama di HP sekitar 125 KB (gzip).
 - Seluruh aturan bisnis ada di `supabase/migrations/0001_init.sql` (fungsi RPC + RLS).
+- Foto scan disimpan sebagai JPEG kecil (±8 KB) di tabel `scan_log` dan dihapus otomatis setelah 90 hari.
 - Pengujian lokal tanpa Supabase: lihat [`dev/README.md`](dev/README.md).

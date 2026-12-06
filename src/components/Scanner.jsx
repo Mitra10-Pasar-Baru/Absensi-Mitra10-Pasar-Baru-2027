@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import QrScanner from 'qr-scanner';
+import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
+import { CameraOff } from 'lucide-preact';
+
+let seq = 0;
 
 /**
- * Kamera pemindai QR.
- * camera: 'user' (kamera depan, untuk tablet di pintu) | 'environment' (kamera belakang, untuk HP atasan)
- * onScan(text, videoEl) dipanggil saat QR terbaca.
+ * Kamera pemindai QR (html5-qrcode).
+ * camera: 'user' (kamera depan, tablet di pintu) | 'environment' (kamera belakang, HP atasan)
+ * onScan(text, videoEl) dipanggil setiap QR terbaca.
  */
 export default function Scanner({ camera = 'environment', onScan, paused = false, hint, height = 300 }) {
-  const video = useRef();
+  const id = useRef(`qr-reader-${++seq}`);
+  const box = useRef();
   const scanner = useRef();
   const cb = useRef(onScan);
   cb.current = onScan;
@@ -15,37 +19,50 @@ export default function Scanner({ camera = 'environment', onScan, paused = false
 
   useEffect(() => {
     let stopped = false;
-    const s = new QrScanner(video.current, (res) => cb.current && cb.current(res.data, video.current), {
-      preferredCamera: camera,
-      maxScansPerSecond: 6,
-      highlightScanRegion: false,
-      returnDetailedScanResult: true,
-    });
+    const s = new Html5Qrcode(id.current, { formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE], verbose: false });
     scanner.current = s;
-    s.start().catch((e) => {
+    s.start(
+      { facingMode: camera },
+      { fps: 8, disableFlip: false },
+      (text) => cb.current && cb.current(text, box.current && box.current.querySelector('video')),
+      () => {},
+    ).catch((e) => {
       if (stopped) return;
       setErr(/NotAllowed|Permission/i.test(String(e))
         ? 'Izin kamera ditolak. Buka pengaturan browser dan izinkan kamera untuk situs ini.'
         : 'Kamera tidak bisa dibuka. Pastikan perangkat punya kamera dan halaman dibuka lewat https.');
     });
-    return () => { stopped = true; s.stop(); s.destroy(); };
+    return () => {
+      stopped = true;
+      const st = s.getState && s.getState();
+      (st === 2 || st === 3 ? s.stop() : Promise.resolve()).catch(() => {}).finally(() => { try { s.clear(); } catch { /* sudah bersih */ } });
+    };
   }, [camera]);
 
   useEffect(() => {
-    const s = scanner.current; if (!s) return;
-    if (paused) s.pause(); else s.start().catch(() => {});
+    const s = scanner.current; if (!s || !s.getState) return;
+    try {
+      if (paused && s.getState() === 2) s.pause(true);
+      if (!paused && s.getState() === 3) s.resume();
+    } catch { /* belum siap */ }
   }, [paused]);
 
   return (
-    <div class="scanner" style={{ height }}>
-      <video ref={video} muted playsInline class={camera === 'user' ? 'mirror' : ''} />
-      <div class="frame"><div class="laser" /></div>
-      <div class="hint">{err || hint}</div>
+    <div ref={box} class={`scanbox relative overflow-hidden rounded-box bg-black ${camera === 'user' ? 'mirror' : ''}`} style={{ height }}>
+      <div id={id.current} class="absolute inset-0" />
+      <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+        <div class="relative aspect-square w-3/5 max-w-60 rounded-2xl border-[3px] border-white/90">
+          <div class="laser absolute left-2 right-2 top-2.5 h-0.5 bg-primary" />
+        </div>
+      </div>
+      <div class="absolute bottom-3 w-full px-3 text-center text-sm text-white drop-shadow">
+        {err ? <span class="inline-flex items-center gap-1"><CameraOff size={16} />{err}</span> : hint}
+      </div>
     </div>
   );
 }
 
-// Ambil foto kecil dari video kamera (dipakai tablet sebagai bukti siapa yang scan).
+// Ambil foto kecil dari video kamera (bukti siapa yang scan di tablet).
 export function snapshot(videoEl, width = 240) {
   try {
     if (!videoEl || !videoEl.videoWidth) return null;

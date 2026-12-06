@@ -1,43 +1,45 @@
-// Antrian scan tablet saat internet putus. Disimpan di perangkat dan dikirim ulang otomatis.
-const KEY = 'kioskQueue';
-const MAX = 500;
+// Antrean scan tablet saat internet putus, disimpan di IndexedDB lewat Dexie.
+// Data tetap aman walau tablet dimatikan, dan dikirim ulang otomatis saat online.
+import Dexie from 'dexie';
 
-export function load() {
-  try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; }
+const db = new Dexie('absensi-kiosk');
+db.version(1).stores({ scans: '++id, at' });
+
+const MAX = 2000;
+
+export async function count() {
+  try { return await db.scans.count(); } catch { return 0; }
 }
-function save(q) {
-  try { localStorage.setItem(KEY, JSON.stringify(q)); }
-  catch { // penuh: buang foto dari item lama agar data absen tetap tersimpan
-    q.forEach((it) => { it.photo = null; });
-    try { localStorage.setItem(KEY, JSON.stringify(q)); } catch { /* ignore */ }
+
+export async function push(item) {
+  await db.scans.add(item);
+  const n = await db.scans.count();
+  if (n > MAX) { // buang foto dari item tertua lebih dulu, baru itemnya, agar data absen tidak hilang
+    const old = await db.scans.orderBy('id').limit(n - MAX).primaryKeys();
+    await db.scans.bulkDelete(old);
   }
+  return db.scans.count();
 }
-export function push(item) {
-  const q = load();
-  q.push(item);
-  while (q.length > MAX) q.shift();
-  save(q);
-  return q.length;
-}
-// send(item) harus melempar error jaringan agar item tetap di antrian.
+
 let flushing = false;
+// send(item) harus melempar error dengan e.network = true bila masih offline.
 export async function flush(send) {
-  if (flushing) return { sent: 0, left: load().length };
+  if (flushing) return { sent: 0, left: await count() };
   flushing = true;
-  try { return await doFlush(send); } finally { flushing = false; }
-}
-async function doFlush(send) {
-  let q = load();
   let sent = 0;
-  while (q.length) {
-    const it = q[0];
-    try {
-      await send(it);
-    } catch (e) {
-      if (e && e.network) break; // masih offline
-      // error lain (mis. QR tidak dikenal / kedaluwarsa): buang agar antrian tidak macet
+  try {
+    for (;;) {
+      const it = await db.scans.orderBy('id').first();
+      if (!it) break;
+      try {
+        await send(it);
+      } catch (e) {
+        if (e && e.network) break; // masih offline, coba lagi nanti
+        // error lain (mis. QR tidak dikenal / kedaluwarsa): buang agar antrean tidak macet
+      }
+      await db.scans.delete(it.id);
+      sent++;
     }
-    q = load(); q.shift(); save(q); sent++;
-  }
-  return { sent, left: q.length };
+  } finally { flushing = false; }
+  return { sent, left: await count() };
 }

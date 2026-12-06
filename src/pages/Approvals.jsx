@@ -1,41 +1,37 @@
 import { useState } from 'preact/hooks';
+import { ScanLine, Check, X, ShieldCheck } from 'lucide-preact';
 import { useApp } from '../app.jsx';
 import { supabase, rpc, select } from '../lib/supabase.js';
 import { go } from '../lib/router.js';
+import { refresh } from '../lib/query.js';
 import { REQ_LABEL, reqSummary, fmtDate, fmtDateTime } from '../lib/fmt.js';
-import { Bar, Card, Spinner, ErrorBox, Empty, useLoad, toast, StatusPill } from '../components/ui.jsx';
+import { Bar, Card, Spinner, ErrorBox, Empty, useData, toast, StatusBadge, Row, Page, Field } from '../components/ui.jsx';
 import Scanner from '../components/Scanner.jsx';
 import { RequestInfo } from './Requests.jsx';
 
 export default function Approvals() {
-  const { setPending, profile } = useApp();
-  const [list, err, reload] = useLoad(async () => { const l = await rpc('my_approvals'); setPending(l.length); return l; });
+  const { profile } = useApp();
+  const [list, err, reload] = useData(['approvals'], () => rpc('my_approvals'));
   return (
     <>
       <Bar title="Approval" />
-      <div class="pad">
-        <a class="btn" href="#/approval/scan">Scan QR pengajuan</a>
+      <Page>
+        <a class="btn btn-primary btn-lg w-full" href="#/approval/scan"><ScanLine size={22} /> Scan QR pengajuan</a>
         <ErrorBox error={err} onRetry={reload} />
         {!list ? <Spinner /> : (
-          <Card style="margin-top:12px">
+          <Card class="mt-3">
             <b>Menunggu persetujuan Anda</b>
-            {list.length ? (
-              <div class="list">
-                {list.map((r) => (
-                  <a class="item" href={`#/approval/${r.id}`}>
-                    <span><b>{r.employee.name}</b> <span class="muted xs">{r.employee.role_label}</span><br />
-                      <span class="muted">{REQ_LABEL[r.type]} · {reqSummary(r)}</span>
-                      {r.approver_id !== profile.id && r.approver && <div class="muted xs">Naik dari {r.approver.name} (belum direspons sejak {fmtDateTime(r.created_at)})</div>}
-                    </span>
-                    <span class="pill p-info">Buka</span>
-                  </a>
-                ))}
-              </div>
-            ) : <Empty>Tidak ada pengajuan yang menunggu.</Empty>}
+            {list.length ? list.map((r) => (
+              <Row href={`#/approval/${r.id}`} right={<span class="badge badge-soft badge-primary">Buka</span>}>
+                <div><b>{r.employee.name}</b> <span class="text-xs text-base-content/50">{r.employee.role_label}</span></div>
+                <div class="truncate text-sm text-base-content/60">{REQ_LABEL[r.type]} · {reqSummary(r)}</div>
+                {r.approver_id !== profile.id && r.approver && <div class="text-xs text-warning">Naik dari {r.approver.name} (belum direspons sejak {fmtDateTime(r.created_at)})</div>}
+              </Row>
+            )) : <Empty>Tidak ada pengajuan yang menunggu.</Empty>}
           </Card>
         )}
-        <p class="muted">Cara utama: minta pemohon menunjukkan QR pengajuan di HP-nya lalu pindai. Bila Anda sedang di luar toko, buka pengajuan dari daftar di atas. Pengajuan yang tidak direspons atasan langsung selama 2 hari otomatis bisa diputuskan oleh atasan berikutnya.</p>
-      </div>
+        <p class="text-sm text-base-content/60">Cara utama: minta pemohon menunjukkan QR pengajuan di HP-nya lalu pindai. Bila Anda sedang di luar toko, buka pengajuan dari daftar di atas. Pengajuan yang tidak direspons atasan langsung selama 2 hari bisa diputuskan oleh atasan berikutnya.</p>
+      </Page>
     </>
   );
 }
@@ -62,17 +58,17 @@ export function ApprovalScan() {
   return (
     <>
       <Bar title="Scan QR pengajuan" backTo="/approval" />
-      <div class="pad">
-        <Scanner camera="environment" onScan={onScan} paused={busy} hint="Arahkan ke QR di HP pemohon" />
-        {msg && <Card class="badbox" style="margin-top:12px">{msg}</Card>}
-      </div>
+      <Page>
+        <Scanner camera="environment" onScan={onScan} paused={busy} hint="Arahkan ke QR di HP pemohon" height={360} />
+        {msg && <div role="alert" class="alert alert-error alert-soft mt-3">{msg}</div>}
+      </Page>
     </>
   );
 }
 
 function TeamImpact({ r }) {
   const { shifts } = useApp();
-  const [data] = useLoad(async () => {
+  const [data] = useData(['impact', r.id], async () => {
     if (!['tukar_jadwal', 'cuti', 'izin', 'sakit'].includes(r.type)) return null;
     const emps = await select(supabase.from('employees').select('id,department').eq('active', true));
     const same = emps.filter((e) => e.department === r.employee.department && e.id !== r.employee_id).map((e) => e.id);
@@ -82,23 +78,20 @@ function TeamImpact({ r }) {
     const by = {};
     sch.forEach((s) => { by[s.work_date] = by[s.work_date] || {}; by[s.work_date][s.shift_code] = (by[s.work_date][s.shift_code] || 0) + 1; });
     return by;
-  }, [r.id]);
+  });
   if (!data || !Object.keys(data).length) return null;
   return (
     <Card>
       <b>Rekan {r.employee.department} lain di tanggal tersebut</b>
-      <div class="list">
-        {Object.entries(data).sort().slice(0, 7).map(([d, c]) => (
-          <div class="item"><span>{fmtDate(d)}</span><span class="muted">{Object.entries(c).map(([k, n]) => `${(shifts[k] && shifts[k].name) || k} ${n}`).join(' · ')}</span></div>
-        ))}
-      </div>
+      {Object.entries(data).sort().slice(0, 7).map(([d, c]) => (
+        <Row right={<span class="text-sm text-base-content/60">{Object.entries(c).map(([k, n]) => `${(shifts[k] && shifts[k].name) || k} ${n}`).join(' · ')}</span>}>{fmtDate(d)}</Row>
+      ))}
     </Card>
   );
 }
 
 export function ApprovalDetail({ params }) {
-  const { setPending, pending } = useApp();
-  const [r, err, reload] = useLoad(() => rpc('get_request', { p_id: Number(params.id) }), [params.id]);
+  const [r, err, reload] = useData(['requests', 'one', params.id], () => rpc('get_request', { p_id: Number(params.id) }));
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const scanToken = sessionStorage.getItem(`scan:${params.id}`);
@@ -108,9 +101,8 @@ export function ApprovalDetail({ params }) {
     try {
       const res = await rpc('decide_request', { p_id: Number(params.id), p_approve: approve, p_note: note || null, p_scan_token: scanToken });
       sessionStorage.removeItem(`scan:${params.id}`);
-      setPending(Math.max(0, pending - 1));
-      toast(approve ? (res.type === 'tukar_jadwal' || res.type === 'cuti' || res.type === 'sakit' || res.type === 'izin'
-        ? 'Disetujui. Jadwal sudah diperbarui.' : 'Disetujui.') : 'Ditolak. Pemohon akan melihat statusnya.');
+      refresh('approvals', 'requests', 'schedule', 'impact');
+      toast(approve ? (['tukar_jadwal', 'cuti', 'sakit', 'izin'].includes(res.type) ? 'Disetujui. Jadwal sudah diperbarui.' : 'Disetujui.') : 'Ditolak. Pemohon akan melihat statusnya.');
       go('/approval');
     } catch (e) { toast(e.message, 'bad'); setBusy(false); }
   };
@@ -118,24 +110,25 @@ export function ApprovalDetail({ params }) {
   return (
     <>
       <Bar title={r ? r.code : 'Pengajuan'} backTo="/approval" />
-      <div class="pad">
+      <Page>
         <ErrorBox error={err} onRetry={reload} />
         {!r ? <Spinner /> : (<>
-          {scanToken && <p class="muted">✓ Dipindai dari HP pemohon</p>}
+          {scanToken && <div class="mb-2 inline-flex items-center gap-1 text-sm text-success"><ShieldCheck size={16} /> Dipindai dari HP pemohon</div>}
           <RequestInfo r={r} />
           <TeamImpact r={r} />
           {r.can_decide ? (<>
-            <label for="anote">Catatan (opsional)</label>
-            <input id="anote" value={note} onInput={(e) => setNote(e.target.value)} placeholder="Misal: oke, jangan lupa serah terima" />
-            <div class="two">
-              <button class="btn bad" disabled={busy} onClick={() => decide(false)}>Tolak</button>
-              <button class="btn ok" disabled={busy} onClick={() => decide(true)}>Setujui</button>
+            <Field label="Catatan (opsional)" id="anote">
+              <input id="anote" class="input w-full" value={note} onInput={(e) => setNote(e.target.value)} placeholder="Misal: oke, jangan lupa serah terima" />
+            </Field>
+            <div class="mt-2 grid grid-cols-2 gap-3">
+              <button class="btn btn-error" disabled={busy} onClick={() => decide(false)}><X size={18} /> Tolak</button>
+              <button class="btn btn-success" disabled={busy} onClick={() => decide(true)}><Check size={18} /> Setujui</button>
             </div>
           </>) : r.status === 'pending'
             ? <Card>Pengajuan ini menunggu keputusan {r.approver ? r.approver.name : 'atasan langsung'}.</Card>
-            : <Card>Status: <StatusPill status={r.status} /></Card>}
+            : <Card><span>Status: <StatusBadge status={r.status} /></span></Card>}
         </>)}
-      </div>
+      </Page>
     </>
   );
 }
