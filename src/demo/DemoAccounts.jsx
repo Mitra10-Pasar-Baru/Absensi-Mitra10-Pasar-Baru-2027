@@ -37,7 +37,7 @@ export function DemoAccounts() {
     <div class="card card-border mb-3 border-warning bg-warning/10">
       <div class="card-body gap-2 p-5">
         <b>Simulasi: masuk sebagai</b>
-        <p class="text-sm text-base-content/70">Data karyawan dari form data awal toko, tidak tersambung ke server. Kata sandi semua akun: <code>rahasia1</code></p>
+        <p class="text-sm text-base-content/70">{import.meta.env.VITE_DEMO_PUBLIK === '1' ? 'Data contoh (nama karangan), tersimpan di HP ini saja, tidak tersambung ke server.' : 'Data karyawan dari form data awal toko, tidak tersambung ke server.'} Kata sandi semua akun: <code>rahasia1</code></p>
         <div class="grid gap-2">
           {!accounts && <span class="loading loading-spinner loading-sm" />}
           {(accounts || []).map((a) => (

@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import preact from '@preact/preset-vite';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 
@@ -17,10 +17,17 @@ const pgliteFs = () => ({
   },
 });
 
-export default defineConfig(({ mode }) => ({
+// Build publik tidak boleh membawa data karyawan asli.
+const cekTanpaDataAsli = () => {
+  const dir = new URL('./src/demo/data/', import.meta.url);
+  if (existsSync(dir) && readdirSync(dir).some((f) => f.endsWith('.sql')))
+    throw new Error('build:publik dibatalkan: hapus dulu src/demo/data/*.sql (data karyawan asli).');
+};
+
+export default defineConfig(({ mode }) => (mode === 'publik' && cekTanpaDataAsli(), {
   base: './',
   plugins: [
-    mode === 'demo' && pgliteFs(),
+    (mode === 'demo' || mode === 'publik') && pgliteFs(),
     preact(), // juga mengarahkan pustaka React (TanStack Query, FullCalendar) ke Preact agar tetap ringan
     tailwindcss(),
     VitePWA({
