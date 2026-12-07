@@ -16,3 +16,7 @@ Folder ini hanya untuk pengembang. Tidak dipakai di Supabase produksi.
   npm run dev
   ```
   Server tiruan ini hanya mendukung query yang dipakai aplikasi dan tidak aman untuk produksi.
+- **Simulasi tanpa server** (`npm run build:demo` → folder `dist-demo/`): seluruh aplikasi berjalan di browser dengan
+  PostgreSQL WebAssembly (PGlite) yang memuat migrasi + `seed-demo.sql` + `src/demo/seed-extra.sql`. Ada tombol masuk cepat
+  per peran, pilihan QR pengganti kamera, dan menu "SIMULASI" (ganti akun, tablet pintu, reset data). Kode demo ada di
+  `src/demo/` dan tidak ikut di build produksi.

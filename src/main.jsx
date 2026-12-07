@@ -7,4 +7,5 @@ import './styles.css';
 
 render(<QueryClientProvider client={queryClient}><App /></QueryClientProvider>, document.getElementById('app'));
 
-if (import.meta.env.PROD) registerSW({ immediate: true });
+if (import.meta.env.VITE_DEMO === '1') import('./demo/DemoBar.jsx').then((m) => m.mount());
+else if (import.meta.env.PROD) registerSW({ immediate: true });

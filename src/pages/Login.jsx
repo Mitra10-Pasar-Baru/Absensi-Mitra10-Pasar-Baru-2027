@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { KeyRound, LogIn, Tablet } from 'lucide-preact';
-import { supabase, nikToEmail, errMsg } from '../lib/supabase.js';
+import { supabase, nikToEmail, errMsg, DEMO } from '../lib/supabase.js';
+import { DemoAccounts } from '../demo/DemoAccounts.jsx';
 
 export function Brand({ title = 'Absensi', sub = 'Mitra10 Pasar Baru' }) {
   return (
@@ -28,6 +29,7 @@ export default function Login() {
   return (
     <div class="mx-auto max-w-md p-4">
       <Brand />
+      {import.meta.env.VITE_DEMO === '1' && <DemoAccounts />}
       <form class="card card-border mb-3 bg-base-100" onSubmit={submit}>
         <div class="card-body gap-3 p-5">
           <h2 class="card-title">Masuk</h2>

@@ -1,12 +1,15 @@
 import { createClient } from '@supabase/supabase-js';
 
-const url = import.meta.env.VITE_SUPABASE_URL;
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+// Mode demo (npm run build:demo): database contoh berjalan di browser, tanpa Supabase.
+export const DEMO = import.meta.env.VITE_DEMO === '1';
+const url = DEMO ? 'https://demo.absensi.invalid' : import.meta.env.VITE_SUPABASE_URL;
+const key = DEMO ? 'demo' : import.meta.env.VITE_SUPABASE_ANON_KEY;
+const demoFetch = import.meta.env.VITE_DEMO === '1' ? (...a) => import('../demo/backend.js').then((m) => m.demoFetch(...a)) : undefined;
 export const EMAIL_DOMAIN = import.meta.env.VITE_LOGIN_EMAIL_DOMAIN || 'karyawan.mitra10pb.app';
 
 export const configured = Boolean(url && key);
 export const supabase = configured
-  ? createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'absensi-auth' } })
+  ? createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'absensi-auth' }, ...(import.meta.env.VITE_DEMO === '1' ? { global: { fetch: demoFetch } } : {}) })
   : null;
 
 export const nikToEmail = (nik) => `${String(nik).trim().toLowerCase()}@${EMAIL_DOMAIN}`;
