@@ -148,7 +148,7 @@ function RequestQR({ id, onDecided }) {
     <div class="flex flex-col items-center gap-2 text-center">
       <QR value={qr.token} size={220} />
       <p class="text-sm text-base-content/60">Tunjukkan ke atasan Anda untuk dipindai.</p>
-      <span class="badge badge-ghost">Diperbarui otomatis · {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
+      <span class="badge badge-ghost">Berlaku {left >= 3600 ? `${Math.floor(left / 3600)} jam ${Math.floor((left % 3600) / 60)} menit` : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`}</span>
     </div>
   );
 }

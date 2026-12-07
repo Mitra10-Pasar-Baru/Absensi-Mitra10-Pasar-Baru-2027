@@ -176,6 +176,15 @@ select 'wati setujui (dewi ada)', decide_request(:rk, true)->>'status';
 select 'wati ubah jadwal sari', hr_set_schedules(jsonb_build_array(jsonb_build_object('employee_id',:'st2','work_date',local_today()+12,'shift_code','S')));
 select pg_temp.login(8);
 select 'rudi (gudang) tetap tidak boleh', jsonb_array_length(my_approvals());
+-- 0005: HR tanpa atasan, satuan jam
+select pg_temp.login(1);
+select 'hr tanpa atasan', hr_save_employee(jsonb_build_object('nik','HR002','name','HR Kedua','role','hr')) is not null;
+select 'staff tetap wajib atasan', pg_temp.expect_fail($q$select hr_save_employee(jsonb_build_object('nik','ST077','name','Tanpa','role','staff'))$q$);
+select pg_temp.login(5);
+select submit_request('izin', local_today()+13, local_today()+13, 'Urusan') as rj \gset
+select 'qr berlaku ~5 jam', round(extract(epoch from ((request_qr(:rj)->>'expires')::timestamptz - now()))/3600);
+reset role; update requests set created_at = now() - interval '3 hours' where id = :rj;
+select pg_temp.login(8); select 'rudi wakil setelah 3 jam', decide_request(:rj, true)->'delegate'->>'name';
 -- Rekap
 select pg_temp.login(2);
 select 'rekap', name, hari_kerja, hadir, telat, telat_menit, pulang_cepat, alpa, izin from report_month(date_trunc('month', local_today())::date);
