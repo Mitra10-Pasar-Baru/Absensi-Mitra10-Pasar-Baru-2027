@@ -4,11 +4,14 @@
 // Permintaan supabase-js (REST + Auth) dibelokkan ke sini lewat opsi `global.fetch`.
 import { PGlite } from '@electric-sql/pglite';
 import stubSql from '../../dev/supabase-stub.sql?raw';
-import initSql from '../../supabase/migrations/0001_init.sql?raw';
+// Semua migrasi dijalankan berurutan (0001, 0002, ...), sama seperti di Supabase.
+const migrations = Object.entries(import.meta.glob('../../supabase/migrations/*.sql', { query: '?raw', import: 'default', eager: true }))
+  .sort(([a], [b]) => a.localeCompare(b)).map(([, sql]) => sql);
 import seedSql from '../../dev/seed-demo.sql?raw';
 import extraSql from './seed-extra.sql?raw';
+import tokoSql from './seed-mitra10.sql?raw';
 
-const DB_NAME = 'absensi-demo-v1';
+const DB_NAME = 'absensi-demo-v2';
 // pgcrypto diganti fungsi setara agar tidak perlu memuat ekstensi tambahan di browser.
 const PGCRYPTO_SHIM = `
 create schema if not exists extensions;
@@ -41,7 +44,7 @@ async function create() {
   }
   const has = await db.query("select to_regclass('public.employees') is not null as ok");
   if (!has.rows[0].ok) {
-    for (const sql of [stubSql, initSql, seedSql, extraSql]) await db.exec(prep(sql));
+    for (const sql of [stubSql, ...migrations, seedSql, tokoSql, extraSql]) await db.exec(prep(sql));
   }
   return db;
 }

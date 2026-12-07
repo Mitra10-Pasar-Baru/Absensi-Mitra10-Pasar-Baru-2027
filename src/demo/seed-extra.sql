@@ -1,7 +1,7 @@
 -- Tambahan data untuk simulasi di browser (mode demo). Kata sandi semua akun: rahasia1
 insert into auth.users(id, email, encrypted_password) values
- ('00000000-0000-0000-0000-000000000001','sm001@karyawan.mitra10pb.app','rahasia1');
-update employees set user_id = '00000000-0000-0000-0000-000000000001', activation_code = null, activation_expires = null where nik = 'SM001';
+ ('00000000-0000-0000-0000-000000000001','019400@karyawan.mitra10pb.app','rahasia1');
+update employees set user_id = '00000000-0000-0000-0000-000000000001', activation_code = null, activation_expires = null where nik = '019400';
 
 -- Tablet pintu yang sudah terdaftar (token: DEMO-KIOSK)
 insert into kiosk_devices(name, token_hash, last_seen)
@@ -9,7 +9,7 @@ values ('Tablet Pintu Karyawan', encode(extensions.digest('DEMO-KIOSK', 'sha256'
 
 -- Tim kedua (Gudang) agar tampilan tim & rekap lebih terisi
 insert into employees(nik, name, role, department, supervisor_id) values
- ('TL002','Rudi Hartono','team_leader','Gudang',(select id from employees where nik='MG001'));
+ ('TL002','Rudi Hartono','team_leader','Gudang',(select id from employees where nik='025546'));
 insert into employees(nik, name, role, department, supervisor_id) values
  ('ST005','Agus Setiawan','staff','Gudang',(select id from employees where nik='TL002')),
  ('ST006','Lina Marlina','staff','Gudang',(select id from employees where nik='TL002')),
@@ -44,9 +44,6 @@ from employees e where e.nik = 'ST001';
 insert into requests(employee_id, type, date_from, date_to, reason, approver_id, created_at)
 select e.id, 'cuti', local_today() + 10, local_today() + 11, 'Menghadiri pernikahan saudara di Bandung', e.supervisor_id, now() - interval '1 day'
 from employees e where e.nik = 'TL001';
-insert into requests(employee_id, type, date_from, date_to, reason, approver_id, created_at)
-select e.id, 'izin', local_today() + 1, local_today() + 1, 'Kontrol ke dokter gigi', e.supervisor_id, now() - interval '5 hours'
-from employees e where e.nik = 'MG001';
 insert into requests(employee_id, type, date_from, date_to, reason, approver_id, status, decided_by, decided_at, decided_via, created_at)
 select e.id, 'sakit', local_today() - 4, local_today() - 4, 'Demam', e.supervisor_id, 'approved', e.supervisor_id, now() - interval '4 days', 'scan', now() - interval '4 days'
 from employees e where e.nik = 'ST002';

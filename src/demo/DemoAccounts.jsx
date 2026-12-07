@@ -4,9 +4,11 @@ import { LogIn, Tablet } from 'lucide-preact';
 import { supabase, nikToEmail, errMsg } from '../lib/supabase.js';
 
 export const ACCOUNTS = [
-  { nik: 'SM001', name: 'Erik Wijaya', role: 'Store Manager' },
-  { nik: 'MG001', name: 'Andi Wirawan', role: 'Manager' },
-  { nik: 'HR001', name: 'Maya Sari', role: 'HR' },
+  { nik: '019400', name: 'Erik Wijaya', role: 'Store Manager' },
+  { nik: '025546', name: 'Riki Setiawan', role: 'Manager' },
+  { nik: '006993', name: 'Danny Masrukhi Oktaniar', role: 'Manager' },
+  { nik: '011584', name: 'Ismi Maulana', role: 'Manager' },
+  { nik: '029689', name: 'Ratna Rahayu', role: 'HR' },
   { nik: 'TL001', name: 'Dewi Lestari', role: 'Team Leader' },
   { nik: 'ST001', name: 'Budi Santoso', role: 'Staff' },
 ];
