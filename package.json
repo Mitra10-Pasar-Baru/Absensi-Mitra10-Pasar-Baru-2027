@@ -1,0 +1,42 @@
+{
+  "name": "absensi-mitra10-pasar-baru",
+  "version": "0.1.0",
+  "description": "Absensi karyawan via QR - Mitra10 Pasar Baru",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/erikwijaya201-code/Absensi-Mitra10-Pasar-Baru-2027.git"
+  },
+  "license": "UNLICENSED",
+  "bugs": {
+    "url": "https://github.com/erikwijaya201-code/Absensi-Mitra10-Pasar-Baru-2027/issues"
+  },
+  "homepage": "https://github.com/erikwijaya201-code/Absensi-Mitra10-Pasar-Baru-2027#readme",
+  "dependencies": {
+    "@fullcalendar/core": "^6.1.22",
+    "@fullcalendar/daygrid": "^6.1.22",
+    "@fullcalendar/react": "^6.1.22",
+    "@supabase/supabase-js": "^2.119.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/react-query": "^5.108.6",
+    "daisyui": "^5.8.3",
+    "dexie": "^4.4.7",
+    "html5-qrcode": "^2.3.8",
+    "lucide-preact": "^1.88.0",
+    "preact": "^10.29.8",
+    "qrcode": "^1.5.4",
+    "tailwindcss": "^4.3.5",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "vite": "^8.4.0",
+    "vite-plugin-pwa": "^2.0.0"
+  },
+  "private": true,
+  "type": "module"
+}

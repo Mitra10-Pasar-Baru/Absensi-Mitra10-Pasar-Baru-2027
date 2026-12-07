@@ -1,0 +1,10 @@
+import { render } from 'preact';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { registerSW } from 'virtual:pwa-register';
+import { queryClient } from './lib/query.js';
+import App from './app.jsx';
+import './styles.css';
+
+render(<QueryClientProvider client={queryClient}><App /></QueryClientProvider>, document.getElementById('app'));
+
+if (import.meta.env.PROD) registerSW({ immediate: true });

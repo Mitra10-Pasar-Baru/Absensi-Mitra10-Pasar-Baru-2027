@@ -1,0 +1,106 @@
+@import "tailwindcss";
+@plugin "daisyui" {
+  themes: mitra --default, mitragelap --prefersdark;
+}
+@plugin "daisyui/theme" {
+  name: "mitra";
+  default: true;
+  color-scheme: light;
+  --color-base-100: #ffffff;
+  --color-base-200: #f4f5f7;
+  --color-base-300: #e3e6ec;
+  --color-base-content: #1c2230;
+  --color-primary: #1f6feb;
+  --color-primary-content: #ffffff;
+  --color-secondary: #6a3fd1;
+  --color-secondary-content: #ffffff;
+  --color-accent: #0f766e;
+  --color-accent-content: #ffffff;
+  --color-neutral: #1c2230;
+  --color-neutral-content: #ffffff;
+  --color-info: #1f6feb;
+  --color-info-content: #ffffff;
+  --color-success: #1a7f37;
+  --color-success-content: #ffffff;
+  --color-warning: #f0a83a;
+  --color-warning-content: #3a2500;
+  --color-error: #c62828;
+  --color-error-content: #ffffff;
+  --radius-box: 0.75rem;
+  --radius-field: 0.6rem;
+  --radius-selector: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 1;
+  --noise: 0;
+}
+@plugin "daisyui/theme" {
+  name: "mitragelap";
+  prefersdark: true;
+  color-scheme: dark;
+  --color-base-100: #181c24;
+  --color-base-200: #0f1218;
+  --color-base-300: #2a303b;
+  --color-base-content: #e8ebf1;
+  --color-primary: #4c8dff;
+  --color-primary-content: #ffffff;
+  --color-secondary: #b59bff;
+  --color-secondary-content: #1c1530;
+  --color-accent: #4fd1c5;
+  --color-accent-content: #052e2a;
+  --color-neutral: #2a303b;
+  --color-neutral-content: #e8ebf1;
+  --color-info: #4c8dff;
+  --color-info-content: #ffffff;
+  --color-success: #4cc26a;
+  --color-success-content: #06210e;
+  --color-warning: #f0a83a;
+  --color-warning-content: #2b1d00;
+  --color-error: #ff6b6b;
+  --color-error-content: #2b0707;
+  --radius-box: 0.75rem;
+  --radius-field: 0.6rem;
+  --radius-selector: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 1;
+  --noise: 0;
+}
+
+/* Warna kode shift (P/S/M/L/C/SK/I) */
+@layer components {
+  .shift { @apply inline-flex min-w-7 items-center justify-center rounded-md px-1 py-0.5 text-[11px] font-bold; }
+  .shift-blue { @apply bg-primary/15 text-primary; }
+  .shift-amber { @apply bg-warning/25 text-warning-content; }
+  .shift-purple { @apply bg-secondary/15 text-secondary; }
+  .shift-gray { @apply bg-base-300 text-base-content/60; }
+  .shift-green { @apply bg-success/15 text-success; }
+  .shift-red { @apply bg-error/15 text-error; }
+  .shift-teal { @apply bg-accent/15 text-accent; }
+  .shift-none { @apply text-base-content/30; }
+}
+@media (prefers-color-scheme: dark) { .shift-amber { color: var(--color-warning); } }
+
+/* Pemindai kamera (html5-qrcode) */
+.scanbox video { width: 100% !important; height: 100% !important; object-fit: cover; }
+.scanbox.mirror video { transform: scaleX(-1); }
+.scanbox #qr-shaded-region, .scanbox img[alt="Info icon"] { display: none !important; }
+@keyframes laser { to { top: calc(100% - 12px); } }
+.laser { animation: laser 1.6s ease-in-out infinite alternate; }
+
+/* Tabel jadwal: kolom nama tetap terlihat saat digeser */
+.sticky-col { position: sticky; left: 0; z-index: 2; background: var(--color-base-100); }
+
+/* FullCalendar disesuaikan dengan tema */
+.fc { --fc-border-color: var(--color-base-300); --fc-today-bg-color: color-mix(in oklab, var(--color-primary) 10%, transparent); --fc-page-bg-color: var(--color-base-100); font-size: 13px; }
+.fc .fc-daygrid-day-number { padding: 2px 4px; font-size: 12px; }
+.fc .fc-col-header-cell-cushion { font-size: 11px; font-weight: 600; color: color-mix(in oklab, var(--color-base-content) 60%, transparent); }
+.fc .fc-daygrid-event { border: 0; margin: 1px 2px 0; }
+.fc .fc-event-main { padding: 0; }
+.fc .fc-daygrid-day-frame { min-height: 52px; }
+
+/* ID card cetak */
+.idcard { width: 54mm; height: 86mm; page-break-inside: avoid; break-inside: avoid; }
+@media print { .noprint { display: none !important; } body { background: #fff; } }

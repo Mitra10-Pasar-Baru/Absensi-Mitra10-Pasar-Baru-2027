@@ -1,0 +1,160 @@
+import { createContext } from 'preact';
+import { lazy, Suspense } from 'preact/compat';
+import { useContext, useEffect, useState } from 'preact/hooks';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Home as IHome, CalendarDays, FilePen, CheckCheck, Menu as IMenu } from 'lucide-preact';
+import { configured, supabase, rpc, select } from './lib/supabase.js';
+import { useRoute, match, go } from './lib/router.js';
+import { Toaster, Spinner } from './components/ui.jsx';
+
+import Login from './pages/Login.jsx';
+import Activate from './pages/Activate.jsx';
+import Home from './pages/Home.jsx';
+import MyQR from './pages/MyQR.jsx';
+const Schedule = lazy(() => import('./pages/Schedule.jsx'));
+import Requests, { RequestForm, RequestDetail } from './pages/Requests.jsx';
+const Approvals = lazy(() => import('./pages/Approvals.jsx'));
+const ApprovalScan = lazy(() => import('./pages/Approvals.jsx').then((m) => ({ default: m.ApprovalScan })));
+const ApprovalDetail = lazy(() => import('./pages/Approvals.jsx').then((m) => ({ default: m.ApprovalDetail })));
+import Team from './pages/Team.jsx';
+const Report = lazy(() => import('./pages/Report.jsx'));
+import Menu from './pages/Menu.jsx';
+const Employees = lazy(() => import('./pages/admin/Employees.jsx'));
+const EmployeeEdit = lazy(() => import('./pages/admin/Employees.jsx').then((m) => ({ default: m.EmployeeEdit })));
+const IdCards = lazy(() => import('./pages/admin/Employees.jsx').then((m) => ({ default: m.IdCards })));
+const ScheduleEditor = lazy(() => import('./pages/admin/ScheduleEditor.jsx'));
+const Devices = lazy(() => import('./pages/admin/Devices.jsx'));
+const Audit = lazy(() => import('./pages/admin/Audit.jsx'));
+const Settings = lazy(() => import('./pages/admin/Settings.jsx'));
+const Kiosk = lazy(() => import('./pages/Kiosk.jsx'));
+
+const Ctx = createContext(null);
+export const useApp = () => useContext(Ctx);
+
+const lead = (p) => p.has_subordinates || p.is_admin;
+const ROUTES = [
+  ['/', Home],
+  ['/qr', MyQR],
+  ['/jadwal', Schedule],
+  ['/pengajuan', Requests],
+  ['/pengajuan/baru', RequestForm],
+  ['/pengajuan/:id', RequestDetail],
+  ['/approval', Approvals, lead],
+  ['/approval/scan', ApprovalScan, lead],
+  ['/approval/:id', ApprovalDetail, lead],
+  ['/tim', Team, lead],
+  ['/rekap', Report, lead],
+  ['/menu', Menu],
+  ['/admin/karyawan', Employees, (p) => p.is_admin],
+  ['/admin/karyawan/:id', EmployeeEdit, (p) => p.is_admin],
+  ['/admin/kartu', IdCards, (p) => p.is_admin],
+  ['/admin/jadwal', ScheduleEditor, (p) => p.can_edit_schedule],
+  ['/admin/tablet', Devices, (p) => p.is_admin],
+  ['/admin/audit', Audit, (p) => p.can_audit],
+  ['/admin/pengaturan', Settings, (p) => p.is_admin],
+];
+
+function Tabs({ path, profile, pending }) {
+  const tabs = [['/', 'Beranda', IHome], ['/jadwal', 'Jadwal', CalendarDays], ['/pengajuan', 'Pengajuan', FilePen]];
+  if (lead(profile)) tabs.push(['/approval', 'Approval', CheckCheck]);
+  tabs.push(['/menu', 'Menu', IMenu]);
+  const active = (t) => (t === '/' ? path === '/' : path === t || path.startsWith(t + '/'));
+  return (
+    <div class="dock dock-sm z-30 border-t border-base-300 bg-base-100 noprint">
+      {tabs.map(([p, l, I]) => (
+        <a href={`#${p}`} class={active(p) ? 'dock-active text-primary' : 'text-base-content/60'}>
+          <span class="indicator">
+            {p === '/approval' && pending > 0 && <span class="indicator-item badge badge-error badge-xs">{pending}</span>}
+            <I size={20} />
+          </span>
+          <span class="dock-label">{l}</span>
+        </a>
+      ))}
+    </div>
+  );
+}
+
+function Centered({ title, children }) {
+  return <div class="mx-auto max-w-md p-6"><h1 class="mb-2 text-xl font-bold">{title}</h1>{children}</div>;
+}
+
+const NotConfigured = () => (
+  <Centered title="Absensi belum terhubung">
+    <p>Aplikasi ini belum dihubungkan ke database Supabase. Isi <code>VITE_SUPABASE_URL</code> dan <code>VITE_SUPABASE_ANON_KEY</code>
+      (lihat README), lalu bangun ulang aplikasi.</p>
+  </Centered>
+);
+
+const SHIFT_ORDER = ['P', 'S', 'M', 'L', 'C', 'SK', 'I'];
+
+export default function App() {
+  const route = useRoute();
+  const qc = useQueryClient();
+  const [session, setSession] = useState(undefined);
+
+  useEffect(() => {
+    if (!configured) return;
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => { setSession(s); if (!s) qc.clear(); });
+    return () => data.subscription.unsubscribe();
+  }, []);
+  const uid = session && session.user && session.user.id;
+
+  const prof = useQuery({
+    queryKey: ['profile', uid], enabled: !!uid, staleTime: 60_000,
+    queryFn: async () => {
+      const [p, sh] = await Promise.all([rpc('my_profile'), select(supabase.from('shifts').select('*'))]);
+      sh.sort((a, b) => ((SHIFT_ORDER.indexOf(a.code) + 1) || 99) - ((SHIFT_ORDER.indexOf(b.code) + 1) || 99));
+      return { p, shifts: Object.fromEntries(sh.map((s) => [s.code, s])) };
+    },
+  });
+  const profile = prof.data && prof.data.p;
+  const appr = useQuery({
+    queryKey: ['approvals'], enabled: !!profile && lead(profile), refetchInterval: 60_000,
+    queryFn: () => rpc('my_approvals'),
+  });
+
+  if (route.path.startsWith('/kiosk')) return configured ? <Suspense fallback={<Spinner />}><Kiosk query={route.query} /><Toaster /></Suspense> : <NotConfigured />;
+  if (!configured) return <NotConfigured />;
+  if (session === undefined) return <Spinner />;
+  if (!session) return <>{route.path === '/aktivasi' ? <Activate query={route.query} /> : <Login />}<Toaster /></>;
+  if (prof.isLoading) return <Spinner />;
+  if (prof.error || !profile) {
+    return (
+      <Centered title="Akun belum terhubung">
+        <p>{prof.error ? prof.error.message : 'Akun ini belum terhubung ke data karyawan atau sudah dinonaktifkan. Hubungi HR.'}</p>
+        <button class="btn btn-primary mt-4 w-full" onClick={() => supabase.auth.signOut()}>Keluar</button>
+      </Centered>
+    );
+  }
+  if (route.path === '/aktivasi' || route.path === '/login') { go('/'); return null; }
+
+  let Page = null, params = {};
+  for (const [pat, C, allow] of ROUTES) {
+    const m = match(pat, route.path);
+    if (m) { if (!allow || allow(profile)) { Page = C; params = m; } break; }
+  }
+  const wide = route.path.startsWith('/admin') || route.path === '/rekap' || route.path === '/tim';
+  const pending = appr.data ? appr.data.length : 0;
+  const ctx = {
+    profile, shifts: prof.data.shifts, pending,
+    reloadProfile: () => qc.invalidateQueries({ queryKey: ['profile'] }),
+  };
+
+  return (
+    <Ctx.Provider value={ctx}>
+      <div class={`mx-auto min-h-screen pb-20 ${wide ? 'max-w-6xl' : 'max-w-xl'}`}>
+        <main>
+          {Page ? <Suspense fallback={<Spinner />}><Page params={params} query={route.query} /></Suspense> : (
+            <Centered title="Halaman tidak tersedia">
+              <p class="text-base-content/60">Halaman ini tidak ada atau tidak sesuai peran Anda.</p>
+              <a class="btn btn-primary mt-4 w-full" href="#/">Ke Beranda</a>
+            </Centered>
+          )}
+        </main>
+        {route.path !== '/admin/kartu' && <Tabs path={route.path} profile={profile} pending={pending} />}
+      </div>
+      <Toaster />
+    </Ctx.Provider>
+  );
+}
