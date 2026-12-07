@@ -10,14 +10,15 @@ export default function Menu() {
     ['#/qr', QrCode, 'QR Saya', 'Untuk absen di tablet pintu'],
     lead && ['#/tim', Users, 'Kehadiran tim', 'Siapa yang sudah masuk hari ini'],
     lead && ['#/rekap', BarChart3, 'Rekap absensi', 'Rekap bulanan & unduh Excel'],
+    !p.is_admin && p.can_edit_schedule && ['#/admin/jadwal', CalendarRange, 'Susun jadwal tim', 'Isi jadwal anggota tim; diterbitkan Manager/HR'],
   ].filter(Boolean);
   const admin = p.is_admin ? [
     ['#/admin/karyawan', UserCog, 'Karyawan', 'Tambah karyawan, atasan, kode aktivasi, QR'],
     ['#/admin/jadwal', CalendarRange, 'Susun jadwal bulanan', 'Isi & terbitkan jadwal'],
     ['#/admin/tablet', Tablet, 'Tablet pintu', 'Daftarkan tablet untuk scan'],
-    ['#/admin/audit', ScrollText, 'Audit log', 'Riwayat semua perubahan'],
+    p.can_audit && ['#/admin/audit', ScrollText, 'Audit log', 'Riwayat semua perubahan'],
     ['#/admin/pengaturan', Settings2, 'Pengaturan', 'Jam shift, toleransi telat'],
-  ] : [];
+  ].filter(Boolean) : [];
   const List = ({ rows, title }) => (
     <ul class="menu mb-3 w-full rounded-box border border-base-300 bg-base-100 p-2">
       {title && <li class="menu-title text-xs">{title}</li>}
@@ -44,7 +45,7 @@ export default function Menu() {
           </div>
         </div></div>
         <List rows={items} />
-        {admin.length > 0 && <List rows={admin} title="HR & STORE MANAGER" />}
+        {admin.length > 0 && <List rows={admin} title="PENGELOLA TOKO" />}
         <button class="btn btn-soft w-full" onClick={() => supabase.auth.signOut()}><LogOut size={18} /> Keluar</button>
         <p class="mt-3 text-center text-xs text-base-content/50">Absensi Mitra10 Pasar Baru · versi 0.2 (MVP)</p>
       </Page>

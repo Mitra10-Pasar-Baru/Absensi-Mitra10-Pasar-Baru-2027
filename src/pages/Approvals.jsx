@@ -34,7 +34,7 @@ export default function Approvals() {
             )) : <Empty>Tidak ada pengajuan yang menunggu.</Empty>}
           </Card>
         )}
-        <p class="text-sm text-base-content/60">Cara utama: minta pemohon menunjukkan QR pengajuan di HP-nya lalu pindai. Bila Anda sedang di luar toko, buka pengajuan dari daftar di atas. Bila Team Leader berhalangan (libur, cuti, sakit, izin, atau belum merespons 2 hari), Team Leader lain bisa menyetujui sebagai wakil, lalu pengajuan tetap perlu persetujuan Manager. Manager juga bisa langsung memutuskan.</p>
+        <p class="text-sm text-base-content/60">Cara utama: minta pemohon menunjukkan QR pengajuan di HP-nya lalu pindai. Bila Anda sedang di luar toko, buka pengajuan dari daftar di atas. Bila Team Leader berhalangan (libur, cuti, sakit, izin, atau belum merespons 2 hari), Team Leader lain bisa menyetujui sebagai wakil, lalu pengajuan tetap perlu persetujuan Manager. Manager, HR, dan Store Manager bisa memutuskan pengajuan siapa pun.</p>
       </Page>
     </>
   );

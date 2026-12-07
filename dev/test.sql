@@ -84,9 +84,9 @@ select 'budi tak bisa approve sendiri', pg_temp.expect_fail(format('select decid
 -- Sari (rekan) scan -> ditolak
 select pg_temp.login(6);
 select pg_temp.expect_fail(format($q$select request_by_qr('%s')$q$, :'rtoken'));
--- Manager (2 level atas) belum bisa sebelum 2 hari
+-- Manager boleh memutuskan pengajuan siapa pun (matriks 7 Des 2026)
 select pg_temp.login(3);
-select pg_temp.expect_fail(format($q$select request_by_qr('%s')$q$, :'rtoken'));
+select 'manager boleh scan', request_by_qr(:'rtoken')->>'decide_as';
 -- Dewi TL scan -> setujui
 select pg_temp.login(4);
 select 'dewi pending', jsonb_array_length(my_approvals());
@@ -143,6 +143,24 @@ select pg_temp.login(6);
 select submit_request('cuti', local_today()+7, local_today()+7, 'Acara') as rw2 \gset
 select pg_temp.login(8); select 'wakil tolak final', decide_request(:rw2, false, 'ramai')->>'status';
 reset role; update schedules set shift_code = 'P' where employee_id = :'tl' and work_date = local_today();
+-- Hak akses 0003
+select pg_temp.login(3);
+select 'manager is_admin', (my_profile()->>'is_admin'), 'audit', (my_profile()->>'can_audit');
+select 'manager lihat audit', count(*) from audit_log;
+select 'manager ubah jadwal', hr_set_schedules(jsonb_build_array(jsonb_build_object('employee_id',:'st2','work_date',local_today()+9,'shift_code','S')));
+select 'manager tambah karyawan', hr_save_employee(jsonb_build_object('nik','ST003','name','Joko','role','staff','department','Kasir','supervisor_id',:'tl')) is not null;
+select 'manager tak bisa ubah store manager', pg_temp.expect_fail(format($q$select hr_save_employee(jsonb_build_object('id','%s','nik','SM001','name','Erik','role','store_manager'))$q$, (select id from employees where nik='SM001')));
+select pg_temp.login(4);
+select 'tl ubah jadwal tim', hr_set_schedules(jsonb_build_array(jsonb_build_object('employee_id',:'st','work_date',local_today()+9,'shift_code','M')));
+select 'tl tak bisa jadwal tim lain', pg_temp.expect_fail(format($q$select hr_set_schedules(jsonb_build_array(jsonb_build_object('employee_id','%s','work_date',local_today()+9,'shift_code','M')))$q$, :'tl2'));
+select 'tl tak bisa terbitkan', pg_temp.expect_fail($q$select hr_publish_month(date_trunc('month', local_today())::date)$q$);
+select 'tl lihat draft bawahan', count(*) from schedules where employee_id = :'st' and work_date = local_today()+9;
+select pg_temp.login(5);
+select submit_request('izin', local_today()+10, local_today()+10, 'Urusan bank') as rhr \gset
+select request_qr(:rhr)->>'token' as hrtoken \gset
+select pg_temp.login(2);
+select 'hr scan', request_by_qr(:'hrtoken')->>'decide_as';
+select 'hr setujui', decide_request(:rhr, true, null, :'hrtoken')->>'status';
 -- Rekap
 select pg_temp.login(2);
 select 'rekap', name, hari_kerja, hadir, telat, telat_menit, pulang_cepat, alpa, izin from report_month(date_trunc('month', local_today())::date);

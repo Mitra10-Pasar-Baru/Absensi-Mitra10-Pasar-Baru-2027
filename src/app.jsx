@@ -48,9 +48,9 @@ const ROUTES = [
   ['/admin/karyawan', Employees, (p) => p.is_admin],
   ['/admin/karyawan/:id', EmployeeEdit, (p) => p.is_admin],
   ['/admin/kartu', IdCards, (p) => p.is_admin],
-  ['/admin/jadwal', ScheduleEditor, (p) => p.is_admin],
+  ['/admin/jadwal', ScheduleEditor, (p) => p.can_edit_schedule],
   ['/admin/tablet', Devices, (p) => p.is_admin],
-  ['/admin/audit', Audit, (p) => p.is_admin],
+  ['/admin/audit', Audit, (p) => p.can_audit],
   ['/admin/pengaturan', Settings, (p) => p.is_admin],
 ];
 

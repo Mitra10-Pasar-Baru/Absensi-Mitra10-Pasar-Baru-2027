@@ -18,11 +18,14 @@ export default function ScheduleEditor() {
   const days = daysOfMonth(month);
 
   const [data, err, reload] = useData(['schedule', 'editor', month], async () => {
-    const [emps, sch, m] = await Promise.all([
+    const [all, sch, m, subs] = await Promise.all([
       select(supabase.from('employees').select('id,name,department,role').eq('active', true).order('department').order('name')),
       select(supabase.from('schedules').select('employee_id,work_date,shift_code').gte('work_date', month).lte('work_date', days[days.length - 1]).limit(10000)),
       select(supabase.from('schedule_months').select('*').eq('month', month)),
+      p.is_admin ? null : rpc('subordinate_ids', { p_emp: p.id }),
     ]);
+    // Team Leader hanya menyusun jadwal anggota timnya.
+    const emps = subs ? all.filter((e) => subs.includes(e.id)) : all;
     const cells = {};
     sch.forEach((s) => { cells[`${s.employee_id}|${s.work_date}`] = s.shift_code; });
     return { emps, cells, month: m[0] };
@@ -103,9 +106,9 @@ export default function ScheduleEditor() {
             </select>
           )}
           <span class="flex-1" />
-          <button class="btn btn-sm btn-soft" onClick={copy} disabled={busy}><Copy size={16} /> Isi dari pola bulan lalu</button>
+          {p.is_admin && <button class="btn btn-sm btn-soft" onClick={copy} disabled={busy}><Copy size={16} /> Isi dari pola bulan lalu</button>}
           <button class="btn btn-sm btn-primary" onClick={save} disabled={busy || !nDirty}><Save size={16} /> Simpan{nDirty ? ` (${nDirty})` : ''}</button>
-          <button class="btn btn-sm btn-success" onClick={publish} disabled={busy}><Send size={16} /> {published ? 'Terbitkan ulang' : 'Terbitkan'}</button>
+          {p.is_admin && <button class="btn btn-sm btn-success" onClick={publish} disabled={busy}><Send size={16} /> {published ? 'Terbitkan ulang' : 'Terbitkan'}</button>}
         </div>
         <div class="mb-3 flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Pilih shift lalu ketuk sel">
           <span class="mr-1 text-xs text-base-content/60">Pilih shift, lalu ketuk sel:</span>
