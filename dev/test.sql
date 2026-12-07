@@ -5,7 +5,7 @@ insert into auth.users(id,email) values
  ('00000000-0000-0000-0000-000000000001','erik@x'),('00000000-0000-0000-0000-000000000002','maya@x'),
  ('00000000-0000-0000-0000-000000000003','andi@x'),('00000000-0000-0000-0000-000000000004','dewi@x'),
  ('00000000-0000-0000-0000-000000000005','budi@x'),('00000000-0000-0000-0000-000000000006','sari@x'),
- ('00000000-0000-0000-0000-000000000007','nobody@x'),('00000000-0000-0000-0000-000000000008','rudi@x');
+ ('00000000-0000-0000-0000-000000000007','nobody@x'),('00000000-0000-0000-0000-000000000008','rudi@x'),('00000000-0000-0000-0000-000000000009','wati@x');
 select bootstrap_store_manager('SM001','Erik Wijaya') as code \gset
 create or replace function pg_temp.login(u int) returns void language sql as $$
   select set_config('role','authenticated',false), set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000'||u,false) $$;
@@ -161,6 +161,21 @@ select request_qr(:rhr)->>'token' as hrtoken \gset
 select pg_temp.login(2);
 select 'hr scan', request_by_qr(:'hrtoken')->>'decide_as';
 select 'hr setujui', decide_request(:rhr, true, null, :'hrtoken')->>'status';
+-- 0004: dua Team Leader satu bagian
+select pg_temp.login(1);
+select hr_save_employee(jsonb_build_object('nik','TL003','name','Wati','role','team_leader','department','Kasir','supervisor_id',:'mg')) as tl3 \gset
+select hr_issue_activation(:'tl3') c9 \gset
+select pg_temp.login(9); select 'claim wati', claim_account('TL003', :'c9');
+select 'wati punya tim', my_profile()->>'has_subordinates';
+select 'wati lihat staff kasir', count(*) from employees where role = 'staff' and department = 'Kasir';
+select pg_temp.login(6);
+select submit_request('izin', local_today()+11, local_today()+11, 'Antar anak') as rk \gset
+select pg_temp.login(9);
+select 'wati lihat approval', count(*) from jsonb_array_elements(my_approvals()) e where (e->>'id')::bigint = :rk;
+select 'wati setujui (dewi ada)', decide_request(:rk, true)->>'status';
+select 'wati ubah jadwal sari', hr_set_schedules(jsonb_build_array(jsonb_build_object('employee_id',:'st2','work_date',local_today()+12,'shift_code','S')));
+select pg_temp.login(8);
+select 'rudi (gudang) tetap tidak boleh', jsonb_array_length(my_approvals());
 -- Rekap
 select pg_temp.login(2);
 select 'rekap', name, hari_kerja, hadir, telat, telat_menit, pulang_cepat, alpa, izin from report_month(date_trunc('month', local_today())::date);

@@ -11,7 +11,7 @@ Aplikasi web ringan untuk absensi karyawan dengan QR. Dibuka dari HP lewat brows
 | **Atasan langsung** | Memindai QR pengajuan di HP pemohon lalu menekan Setujui / Tolak. Bila sedang di luar, bisa memutuskan dari daftar. Bila Team Leader berhalangan (jadwal hari itu Libur/Cuti/Sakit/Izin, akun nonaktif, atau belum merespons 2 hari), Team Leader lain bisa menyetujui sebagai wakil, lalu tetap perlu persetujuan Manager. Pengajuan Manager, HR, dan Store Manager langsung berlaku tanpa approval. Jadwal otomatis berubah saat disetujui. |
 | **Manager, HR & Store Manager** | Mengelola karyawan dan atasannya, membuat kode aktivasi, mencetak ID card QR, menyusun & menerbitkan jadwal bulanan, mendaftarkan tablet, melihat rekap + foto scan, mengunduh Excel. Audit log hanya HR & Store Manager. |
 
-Rantai approval: **Staff → Team Leader → Manager**. Pengajuan Manager, HR, dan Store Manager (Erik Wijaya) langsung berlaku. Manager, HR, dan Store Manager juga bisa memutuskan pengajuan siapa pun.
+Rantai approval: **Staff → Team Leader → Manager**. Pengajuan Manager, HR, dan Store Manager (Erik Wijaya) langsung berlaku. Manager, HR, dan Store Manager juga bisa memutuskan pengajuan siapa pun. Bila satu bagian punya beberapa Team Leader, setiap Team Leader berwenang atas semua Staff di bagian itu (approval, jadwal, kehadiran), kapan saja.
 
 ### Batasan akses per peran
 
@@ -38,7 +38,7 @@ Yang dibutuhkan: akun **Supabase** (database, gratis) dan akun **Vercel** atau *
 ### 1. Buat database di Supabase
 1. Buka https://supabase.com → **Start your project** → masuk dengan GitHub.
 2. **New project**: nama `absensi-mitra10`, buat password database (simpan baik-baik), Region **Southeast Asia (Singapore)**.
-3. Setelah project siap, buka **SQL Editor** → **New query**, salin seluruh isi file [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql), tempel, lalu **Run**. Harus muncul “Success”. Ulangi dengan [`0002_aturan_approval.sql`](supabase/migrations/0002_aturan_approval.sql) lalu [`0003_hak_akses.sql`](supabase/migrations/0003_hak_akses.sql), berurutan.
+3. Setelah project siap, buka **SQL Editor** → **New query**, salin seluruh isi file [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql), tempel, lalu **Run**. Harus muncul “Success”. Ulangi dengan [`0002_aturan_approval.sql`](supabase/migrations/0002_aturan_approval.sql) lalu [`0003_hak_akses.sql`](supabase/migrations/0003_hak_akses.sql) dan [`0004_tl_satu_bagian.sql`](supabase/migrations/0004_tl_satu_bagian.sql), berurutan.
 4. Buka **Authentication → Sign In / Providers → Email**, matikan **Confirm email**, lalu **Save**. (Karyawan login dengan NIK, bukan email sungguhan.)
 5. Kembali ke **SQL Editor**, jalankan (ganti NIK dengan NIK Anda):
    ```sql

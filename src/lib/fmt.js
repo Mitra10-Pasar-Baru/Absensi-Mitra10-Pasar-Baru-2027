@@ -62,8 +62,13 @@ export async function downloadXlsx(filename, sheets) {
 }
 
 // Diri sendiri + semua bawahan (langsung & tidak langsung) dari daftar karyawan.
-export function teamOf(emps, meId) {
+// Diri sendiri + bawahan; Team Leader juga semua Staff di bagiannya (sama dengan team_ids() di database).
+export function teamOf(emps, me) {
+  const meId = me.id;
   const ids = new Set([meId]);
+  if (me.role === 'team_leader' && me.department) {
+    for (const e of emps) if (e.role === 'staff' && e.department === me.department) ids.add(e.id);
+  }
   let grew = true;
   while (grew) {
     grew = false;

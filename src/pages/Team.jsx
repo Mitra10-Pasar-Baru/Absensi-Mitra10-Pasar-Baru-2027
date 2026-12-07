@@ -15,7 +15,7 @@ export default function Team() {
     ]);
     const sBy = Object.fromEntries(sch.map((s) => [s.employee_id, s.shift_code]));
     const aBy = Object.fromEntries(att.map((a) => [a.employee_id, a]));
-    return (p.is_admin ? emps : teamOf(emps, p.id)).map((e) => ({ ...e, code: sBy[e.id], att: aBy[e.id] }));
+    return (p.is_admin ? emps : teamOf(emps, p)).map((e) => ({ ...e, code: sBy[e.id], att: aBy[e.id] }));
   }, { refetchInterval: 60_000 });
 
   const status = (e) => {

@@ -22,7 +22,7 @@ export default function ScheduleEditor() {
       select(supabase.from('employees').select('id,name,department,role').eq('active', true).order('department').order('name')),
       select(supabase.from('schedules').select('employee_id,work_date,shift_code').gte('work_date', month).lte('work_date', days[days.length - 1]).limit(10000)),
       select(supabase.from('schedule_months').select('*').eq('month', month)),
-      p.is_admin ? null : rpc('subordinate_ids', { p_emp: p.id }),
+      p.is_admin ? null : rpc('team_ids', { p_emp: p.id }),
     ]);
     // Team Leader hanya menyusun jadwal anggota timnya.
     const emps = subs ? all.filter((e) => subs.includes(e.id)) : all;
