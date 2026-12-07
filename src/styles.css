@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @plugin "daisyui" {
-  themes: mitra --default, mitragelap --prefersdark;
+  themes: mitra --default; /* selalu terang (latar putih), juga saat HP memakai mode gelap */
 }
 @plugin "daisyui/theme" {
   name: "mitra";
@@ -35,39 +35,6 @@
   --depth: 1;
   --noise: 0;
 }
-@plugin "daisyui/theme" {
-  name: "mitragelap";
-  prefersdark: true;
-  color-scheme: dark;
-  --color-base-100: #181c24;
-  --color-base-200: #0f1218;
-  --color-base-300: #2a303b;
-  --color-base-content: #e8ebf1;
-  --color-primary: #4c8dff;
-  --color-primary-content: #ffffff;
-  --color-secondary: #b59bff;
-  --color-secondary-content: #1c1530;
-  --color-accent: #4fd1c5;
-  --color-accent-content: #052e2a;
-  --color-neutral: #2a303b;
-  --color-neutral-content: #e8ebf1;
-  --color-info: #4c8dff;
-  --color-info-content: #ffffff;
-  --color-success: #4cc26a;
-  --color-success-content: #06210e;
-  --color-warning: #f0a83a;
-  --color-warning-content: #2b1d00;
-  --color-error: #ff6b6b;
-  --color-error-content: #2b0707;
-  --radius-box: 0.75rem;
-  --radius-field: 0.6rem;
-  --radius-selector: 1rem;
-  --size-selector: 0.25rem;
-  --size-field: 0.25rem;
-  --border: 1px;
-  --depth: 1;
-  --noise: 0;
-}
 
 /* Warna kode shift (P/S/M/L/C/SK/I) */
 @layer components {
@@ -81,7 +48,6 @@
   .shift-teal { @apply bg-accent/15 text-accent; }
   .shift-none { @apply text-base-content/30; }
 }
-@media (prefers-color-scheme: dark) { .shift-amber { color: var(--color-warning); } }
 
 /* Pemindai kamera (html5-qrcode) */
 .scanbox video { width: 100% !important; height: 100% !important; object-fit: cover; }
