@@ -33,7 +33,7 @@ export default function Schedule() {
     return {
       published: months[0] && months[0].status === 'published', cells, mine,
       attBy: Object.fromEntries(att.map((a) => [a.work_date, a])),
-      team: p.is_admin ? emps : teamOf(emps, p.id),
+      team: p.is_admin ? emps : teamOf(emps, p),
     };
   });
 

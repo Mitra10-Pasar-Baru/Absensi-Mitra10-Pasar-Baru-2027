@@ -8,6 +8,9 @@ import { REQ_LABEL, reqSummary, fmtDateTime, fmtDate, addDays, hhmm } from '../l
 import { Bar, Card, StatusBadge, Spinner, ErrorBox, Empty, useData, toast, Row, Page, Field } from '../components/ui.jsx';
 import QR from '../components/QR.jsx';
 
+// Sama dengan needs_approval() di database: pengajuan Manager, HR, dan Store Manager langsung berlaku.
+export const NEEDS_APPROVAL = ['staff', 'team_leader'];
+
 export default function Requests() {
   const [list, err, reload] = useData(['requests', 'mine'], () => rpc('my_requests', { p_limit: 50 }));
   return (
@@ -26,7 +29,7 @@ export default function Requests() {
             )) : <Empty>Belum ada pengajuan.</Empty>}
           </Card>
         )}
-        <p class="text-sm text-base-content/60">Perubahan jadwal bulan berjalan, cuti, sakit, izin, koreksi absen, dan lembur diajukan di sini lalu disetujui atasan langsung Anda dengan memindai QR pengajuan di HP Anda.</p>
+        <p class="text-sm text-base-content/60">Perubahan jadwal bulan berjalan, cuti, sakit, izin, koreksi absen, dan lembur diajukan di sini lalu disetujui atasan langsung Anda dengan memindai QR pengajuan di HP Anda. Bila Team Leader berhalangan, Team Leader lain bisa mewakili, lalu tetap perlu persetujuan Manager. Pengajuan Manager dan HR langsung berlaku tanpa approval.</p>
       </Page>
     </>
   );
@@ -39,6 +42,7 @@ export function RequestForm() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const auto = !NEEDS_APPROVAL.includes(p.role);
   const single = f.type === 'koreksi_absen' || f.type === 'lembur';
   const workShifts = Object.values(shifts).filter((s) => s.is_work || s.code === 'L');
 
@@ -57,14 +61,15 @@ export function RequestForm() {
         p_in: f.type === 'koreksi_absen' && f.cin ? f.cin : null,
         p_out: f.type === 'koreksi_absen' && f.cout ? f.cout : null,
       });
-      refresh('requests', 'home');
+      refresh('requests', 'home', 'schedule', 'profile');
+      if (auto) { toast('Pengajuan langsung berlaku.'); go(`/pengajuan/${id}`); return; }
       toast(`Pengajuan dikirim ke ${p.supervisor ? p.supervisor.name : 'atasan'}`);
       go(`/pengajuan/${id}?qr=1`);
     } catch (e2) { setErr(e2.message); setBusy(false); }
   };
 
-  if (!p.supervisor) {
-    return (<><Bar title="Pengajuan baru" backTo="/pengajuan" /><Page><Card>Anda berada di puncak rantai approval, jadi tidak ada atasan yang perlu menyetujui. Ubah jadwal Anda sendiri lewat menu Susun jadwal.</Card></Page></>);
+  if (!auto && !p.supervisor) {
+    return (<><Bar title="Pengajuan baru" backTo="/pengajuan" /><Page><Card>Anda belum punya atasan di sistem. Hubungi HR.</Card></Page></>);
   }
 
   return (
@@ -100,7 +105,9 @@ export function RequestForm() {
         <Field label="Alasan" id="rwhy">
           <textarea id="rwhy" class="textarea w-full" rows={3} value={f.reason} onInput={set('reason')} required placeholder="Contoh: ada keperluan keluarga pagi hari" />
         </Field>
-        <Card class="mt-3"><span class="text-sm text-base-content/60">Akan dikirim ke</span><span><b>{p.supervisor.name}</b> · {p.supervisor.role_label}</span></Card>
+        {auto
+          ? <Card class="mt-3"><span class="text-sm text-base-content/60">Sebagai {p.role_label || 'Manager/HR'}, pengajuan Anda langsung berlaku tanpa approval dan tercatat di audit log.</span></Card>
+          : <Card class="mt-3"><span class="text-sm text-base-content/60">Akan dikirim ke</span><span><b>{p.supervisor.name}</b> · {p.supervisor.role_label}</span></Card>}
         {err && <div role="alert" class="alert alert-error alert-soft mb-2 text-sm">{err}</div>}
         <button class="btn btn-primary w-full" disabled={busy}>{busy ? <span class="loading loading-spinner loading-sm" /> : <Send size={18} />} Ajukan</button>
       </form>
@@ -141,7 +148,7 @@ function RequestQR({ id, onDecided }) {
     <div class="flex flex-col items-center gap-2 text-center">
       <QR value={qr.token} size={220} />
       <p class="text-sm text-base-content/60">Tunjukkan ke atasan Anda untuk dipindai.</p>
-      <span class="badge badge-ghost">Diperbarui otomatis · {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
+      <span class="badge badge-ghost">Berlaku {left >= 3600 ? `${Math.floor(left / 3600)} jam ${Math.floor((left % 3600) / 60)} menit` : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`}</span>
     </div>
   );
 }
@@ -175,7 +182,7 @@ export function RequestDetail({ params, query }) {
           {mine && req.status === 'pending' && (
             showQr
               ? <Card><RequestQR id={req.id} onDecided={(x) => { setDecided(x); setShowQr(false); refresh('requests', 'home', 'schedule', 'profile'); }} /></Card>
-              : <button class="btn btn-primary mb-3 w-full" onClick={() => setShowQr(true)}><QrCode size={18} /> Tampilkan QR untuk atasan</button>
+              : <button class="btn btn-primary mb-3 w-full" onClick={() => setShowQr(true)}><QrCode size={18} /> {req.delegate ? 'Tampilkan QR untuk Manager' : 'Tampilkan QR untuk atasan'}</button>
           )}
           <RequestInfo r={req} />
           {mine && req.status === 'pending' && (confirmCancel ? (
@@ -207,8 +214,11 @@ export function RequestInfo({ r }) {
       </Card>
       <Card>
         <Row right={fmtDateTime(r.created_at)}><span class="text-sm text-base-content/60">Diajukan</span></Row>
-        <Row right={r.approver ? `${r.approver.name} · ${r.approver.role_label}` : '–'}><span class="text-sm text-base-content/60">Atasan</span></Row>
-        {r.decided_at && <Row right={<>{r.decider && r.decider.name} · {fmtDateTime(r.decided_at)}{r.decided_via === 'scan' ? ' (scan QR)' : ''}</>}><span class="text-sm text-base-content/60">Diputuskan</span></Row>}
+        <Row right={r.approver ? `${r.approver.name} · ${r.approver.role_label}` : 'Tanpa approval'}><span class="text-sm text-base-content/60">Atasan</span></Row>
+        {r.delegate && <Row right={<>{r.delegate.name} · {fmtDateTime(r.delegate_at)}{r.delegate_via === 'scan' ? ' (scan QR)' : ''}</>}><span class="text-sm text-base-content/60">Disetujui wakil</span></Row>}
+        {r.delegate_note && <Row right={r.delegate_note}><span class="text-sm text-base-content/60">Catatan wakil</span></Row>}
+        {r.status === 'pending' && r.final_approver && <Row right={`${r.final_approver.name} · ${r.final_approver.role_label}`}><span class="text-sm text-base-content/60">Menunggu</span></Row>}
+        {r.decided_at && <Row right={r.decided_via === 'otomatis' ? 'Langsung berlaku' : <>{r.decider && r.decider.name} · {fmtDateTime(r.decided_at)}{r.decided_via === 'scan' ? ' (scan QR)' : ''}</>}><span class="text-sm text-base-content/60">Diputuskan</span></Row>}
         {r.note && <Row right={r.note}><span class="text-sm text-base-content/60">Catatan</span></Row>}
       </Card>
     </>
