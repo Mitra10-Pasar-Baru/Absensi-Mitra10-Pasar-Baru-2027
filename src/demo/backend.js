@@ -11,12 +11,17 @@ import seedSql from '../../dev/seed-demo.sql?raw';
 import extraSql from './seed-extra.sql?raw';
 import tokoSql from './seed-mitra10.sql?raw';
 import tokoExtraSql from './seed-toko-extra.sql?raw';
+import publikSql from './seed-publik.sql?raw';
+// Build publik (situs Sales Center): hanya data karangan, NIK contoh menggantikan NIK asli.
+const PUBLIK = import.meta.env.VITE_DEMO_PUBLIK === '1';
+import publikExtraSql from './seed-extra-publik.sql?raw';
 // Data karyawan asli (dibuat dev/demo-dari-form.py, tidak disimpan di git). Bila ada, menggantikan data contoh.
 const realData = Object.entries(import.meta.glob('./data/*.sql', { query: '?raw', import: 'default', eager: true }))
   .sort(([a], [b]) => a.localeCompare(b)).map(([, sql]) => sql);
-const seeds = realData.length ? [...realData, tokoExtraSql] : [seedSql, tokoSql, extraSql];
+const seeds = PUBLIK ? [seedSql, publikSql, publikExtraSql]
+  : realData.length ? [...realData, tokoExtraSql] : [seedSql, tokoSql, extraSql];
 
-const DB_NAME = 'absensi-demo-v3';
+const DB_NAME = PUBLIK ? 'absensi-publik-v1' : 'absensi-demo-v3';
 // pgcrypto diganti fungsi setara agar tidak perlu memuat ekstensi tambahan di browser.
 const PGCRYPTO_SHIM = `
 create schema if not exists extensions;

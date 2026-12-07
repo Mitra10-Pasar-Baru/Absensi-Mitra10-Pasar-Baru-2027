@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "build:demo": "vite build --mode demo --outDir dist-demo"
+    "build:demo": "vite build --mode demo --outDir dist-demo",
+    "build:publik": "vite build --mode publik --outDir dist-publik"
   },
   "repository": {
     "type": "git",
