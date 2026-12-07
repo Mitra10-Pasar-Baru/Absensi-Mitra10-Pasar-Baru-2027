@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { LogIn, LogOut, Wifi, WifiOff, CloudUpload, Camera, Settings2, XOctagon, CheckCircle2 } from 'lucide-preact';
-import { supabase } from '../lib/supabase.js';
+import { supabase, DEMO } from '../lib/supabase.js';
 import { fmtTime, fmtDateLong, initials } from '../lib/fmt.js';
 import * as queue from '../lib/queue.js';
 import Scanner, { snapshot } from '../components/Scanner.jsx';
 import { Sheet } from '../components/ui.jsx';
 
 const TOKEN_KEY = 'kioskToken';
-const getToken = () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } };
+const DEMO_TOKEN = DEMO ? 'DEMO-KIOSK' : null; // mode demo: tablet contoh sudah terdaftar
+const getToken = () => { try { return localStorage.getItem(TOKEN_KEY) || DEMO_TOKEN; } catch { return DEMO_TOKEN; } };
 const isNetwork = (err) => !navigator.onLine || /fetch|network|load failed|timeout/i.test((err && err.message) || '');
 
 async function callScan(token, item) {

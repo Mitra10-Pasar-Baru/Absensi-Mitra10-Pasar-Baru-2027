@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 import { CameraOff } from 'lucide-preact';
+import { DEMO } from '../lib/supabase.js';
+import { DemoScan } from '../demo/DemoScan.jsx';
 
 let seq = 0;
 
@@ -28,7 +30,7 @@ export default function Scanner({ camera = 'environment', onScan, paused = false
       () => {},
     ).catch((e) => {
       if (stopped) return;
-      setErr(/NotAllowed|Permission/i.test(String(e))
+      setErr(DEMO ? 'Kamera tidak tersedia di simulasi. Pilih QR di bawah untuk meniru scan.' : /NotAllowed|Permission/i.test(String(e))
         ? 'Izin kamera ditolak. Buka pengaturan browser dan izinkan kamera untuk situs ini.'
         : 'Kamera tidak bisa dibuka. Pastikan perangkat punya kamera dan halaman dibuka lewat https.');
     });
@@ -47,7 +49,7 @@ export default function Scanner({ camera = 'environment', onScan, paused = false
     } catch { /* belum siap */ }
   }, [paused]);
 
-  return (
+  const view = (
     <div ref={box} class={`scanbox relative overflow-hidden rounded-box bg-black ${camera === 'user' ? 'mirror' : ''}`} style={{ height }}>
       <div id={id.current} class="absolute inset-0" />
       <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
@@ -60,6 +62,7 @@ export default function Scanner({ camera = 'environment', onScan, paused = false
       </div>
     </div>
   );
+  return import.meta.env.VITE_DEMO === '1' ? <>{view}<DemoScan kind={camera === 'user' ? 'employees' : 'requests'} onPick={(t) => cb.current && cb.current(t, null)} /></> : view;
 }
 
 // Ambil foto kecil dari video kamera (bukti siapa yang scan di tablet).

@@ -2,4 +2,6 @@ node_modules
 dist
 .env
 .env.local
-dist-demo/
+dist-demo
+# data karyawan asli untuk simulasi (dibuat dari form, tidak disimpan di git)
+src/demo/data/
