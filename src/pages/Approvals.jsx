@@ -25,12 +25,16 @@ export default function Approvals() {
               <Row href={`#/approval/${r.id}`} right={<span class="badge badge-soft badge-primary">Buka</span>}>
                 <div><b>{r.employee.name}</b> <span class="text-xs text-base-content/50">{r.employee.role_label}</span></div>
                 <div class="truncate text-sm text-base-content/60">{REQ_LABEL[r.type]} · {reqSummary(r)}</div>
-                {r.approver_id !== profile.id && r.approver && <div class="text-xs text-warning">Naik dari {r.approver.name} (belum direspons sejak {fmtDateTime(r.created_at)})</div>}
+                {r.delegate
+                  ? <div class="text-xs text-info">Sudah disetujui wakil {r.delegate.name}, perlu persetujuan akhir Anda</div>
+                  : r.decide_as === 'wakil'
+                    ? <div class="text-xs text-warning">Mewakili {r.approver && r.approver.name} yang sedang berhalangan</div>
+                    : r.approver_id !== profile.id && r.approver && <div class="text-xs text-warning">{r.approver.name} berhalangan (diajukan {fmtDateTime(r.created_at)})</div>}
               </Row>
             )) : <Empty>Tidak ada pengajuan yang menunggu.</Empty>}
           </Card>
         )}
-        <p class="text-sm text-base-content/60">Cara utama: minta pemohon menunjukkan QR pengajuan di HP-nya lalu pindai. Bila Anda sedang di luar toko, buka pengajuan dari daftar di atas. Pengajuan yang tidak direspons atasan langsung selama 2 hari bisa diputuskan oleh atasan berikutnya.</p>
+        <p class="text-sm text-base-content/60">Cara utama: minta pemohon menunjukkan QR pengajuan di HP-nya lalu pindai. Bila Anda sedang di luar toko, buka pengajuan dari daftar di atas. Bila Team Leader berhalangan (libur, cuti, sakit, izin, atau belum merespons 2 hari), Team Leader lain bisa menyetujui sebagai wakil, lalu pengajuan tetap perlu persetujuan Manager. Manager juga bisa langsung memutuskan.</p>
       </Page>
     </>
   );
@@ -102,7 +106,9 @@ export function ApprovalDetail({ params }) {
       const res = await rpc('decide_request', { p_id: Number(params.id), p_approve: approve, p_note: note || null, p_scan_token: scanToken });
       sessionStorage.removeItem(`scan:${params.id}`);
       refresh('approvals', 'requests', 'schedule', 'impact');
-      toast(approve ? (['tukar_jadwal', 'cuti', 'sakit', 'izin'].includes(res.type) ? 'Disetujui. Jadwal sudah diperbarui.' : 'Disetujui.') : 'Ditolak. Pemohon akan melihat statusnya.');
+      toast(!approve ? 'Ditolak. Pemohon akan melihat statusnya.'
+        : res.status === 'pending' ? `Disetujui sebagai wakil. Menunggu ${res.final_approver ? res.final_approver.name : 'Manager'}.`
+        : ['tukar_jadwal', 'cuti', 'sakit', 'izin'].includes(res.type) ? 'Disetujui. Jadwal sudah diperbarui.' : 'Disetujui.');
       go('/approval');
     } catch (e) { toast(e.message, 'bad'); setBusy(false); }
   };
@@ -117,6 +123,7 @@ export function ApprovalDetail({ params }) {
           <RequestInfo r={r} />
           <TeamImpact r={r} />
           {r.can_decide ? (<>
+            {r.decide_as === 'wakil' && <div role="alert" class="alert alert-warning alert-soft mb-3">Anda menyetujui sebagai wakil {r.approver && r.approver.name}. Setelah itu pengajuan tetap perlu persetujuan Manager sebelum berlaku.</div>}
             <Field label="Catatan (opsional)" id="anote">
               <input id="anote" class="input w-full" value={note} onInput={(e) => setNote(e.target.value)} placeholder="Misal: oke, jangan lupa serah terima" />
             </Field>
@@ -125,7 +132,7 @@ export function ApprovalDetail({ params }) {
               <button class="btn btn-success" disabled={busy} onClick={() => decide(true)}><Check size={18} /> Setujui</button>
             </div>
           </>) : r.status === 'pending'
-            ? <Card>Pengajuan ini menunggu keputusan {r.approver ? r.approver.name : 'atasan langsung'}.</Card>
+            ? <Card>Pengajuan ini menunggu keputusan {r.final_approver ? r.final_approver.name : r.approver ? r.approver.name : 'atasan langsung'}.</Card>
             : <Card><span>Status: <StatusBadge status={r.status} /></span></Card>}
         </>)}
       </Page>

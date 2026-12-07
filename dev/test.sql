@@ -5,7 +5,7 @@ insert into auth.users(id,email) values
  ('00000000-0000-0000-0000-000000000001','erik@x'),('00000000-0000-0000-0000-000000000002','maya@x'),
  ('00000000-0000-0000-0000-000000000003','andi@x'),('00000000-0000-0000-0000-000000000004','dewi@x'),
  ('00000000-0000-0000-0000-000000000005','budi@x'),('00000000-0000-0000-0000-000000000006','sari@x'),
- ('00000000-0000-0000-0000-000000000007','nobody@x');
+ ('00000000-0000-0000-0000-000000000007','nobody@x'),('00000000-0000-0000-0000-000000000008','rudi@x');
 select bootstrap_store_manager('SM001','Erik Wijaya') as code \gset
 create or replace function pg_temp.login(u int) returns void language sql as $$
   select set_config('role','authenticated',false), set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000'||u,false) $$;
@@ -105,6 +105,44 @@ select 'andi eskalasi', decide_request(:rid3, true)->>'status';
 select pg_temp.login(6);
 select submit_request('koreksi_absen', local_today()-1, local_today()-1, 'Lupa scan', null, '07:00', '15:00') as rid4 \gset
 select pg_temp.login(4); select 'koreksi', decide_request(:rid4, true)->>'status';
+-- Aturan approval 0002: Manager/HR tanpa approval
+select pg_temp.login(3);
+select submit_request('izin', local_today()+5, local_today()+5, 'Rapat cabang') as rm \gset
+select 'manager langsung berlaku', status, decided_via from requests where id = :rm;
+reset role; select 'jadwal izin manager', shift_code from schedules where employee_id = :'mg' and work_date = local_today()+5;
+select pg_temp.login(2);
+select submit_request('tukar_jadwal', local_today()+5, local_today()+5, 'Tukar', 'S') as rh \gset
+select 'hr langsung berlaku', status from requests where id = :rh;
+-- Wakil Team Leader
+select pg_temp.login(1);
+select hr_save_employee(jsonb_build_object('nik','TL002','name','Rudi Hartono','role','team_leader','department','Gudang','supervisor_id',:'mg')) as tl2 \gset
+select hr_issue_activation(:'tl2') c8 \gset
+select pg_temp.login(8); select 'claim rudi', claim_account('TL002', :'c8');
+select pg_temp.login(5);
+select submit_request('izin', local_today()+6, local_today()+6, 'Urusan keluarga') as rw \gset
+select request_qr(:rw)->>'token' as wtoken \gset
+select pg_temp.login(8);
+select 'rudi belum boleh (dewi ada)', jsonb_array_length(my_approvals());
+select 'rudi scan ditolak', pg_temp.expect_fail(format($q$select request_by_qr('%s')$q$, :'wtoken'));
+reset role; insert into schedules(employee_id, work_date, shift_code) values (:'tl', local_today(), 'C')
+  on conflict (employee_id, work_date) do update set shift_code = 'C';
+select pg_temp.login(6); select 'sari staff bukan wakil', pg_temp.expect_fail(format('select decide_request(%s, true)', :rw));
+select pg_temp.login(8);
+select 'rudi lihat (dewi cuti)', jsonb_array_length(my_approvals()), my_approvals()->0->>'decide_as';
+select 'rudi scan', request_by_qr(:'wtoken')->>'decide_as';
+select 'rudi setujui wakil', r->>'status', r->'delegate'->>'name', r->'final_approver'->>'name', r->>'delegate_via'
+  from (select decide_request(:rw, true, 'saya wakili', :'wtoken') r) x;
+select 'rudi tak bisa dua kali', pg_temp.expect_fail(format('select decide_request(%s, true)', :rw));
+reset role; select 'jadwal belum berubah', count(*) from schedules where employee_id = :'st' and work_date = local_today()+6 and shift_code = 'I';
+select pg_temp.login(4); select 'dewi tak bisa tahap 2', pg_temp.expect_fail(format('select decide_request(%s, true)', :rw));
+select pg_temp.login(3);
+select 'andi lihat tahap 2', count(*) from jsonb_array_elements(my_approvals()) e where (e->>'id')::bigint = :rw;
+select 'andi setujui akhir', decide_request(:rw, true)->>'status';
+reset role; select 'jadwal izin budi', shift_code from schedules where employee_id = :'st' and work_date = local_today()+6;
+select pg_temp.login(6);
+select submit_request('cuti', local_today()+7, local_today()+7, 'Acara') as rw2 \gset
+select pg_temp.login(8); select 'wakil tolak final', decide_request(:rw2, false, 'ramai')->>'status';
+reset role; update schedules set shift_code = 'P' where employee_id = :'tl' and work_date = local_today();
 -- Rekap
 select pg_temp.login(2);
 select 'rekap', name, hari_kerja, hadir, telat, telat_menit, pulang_cepat, alpa, izin from report_month(date_trunc('month', local_today())::date);
