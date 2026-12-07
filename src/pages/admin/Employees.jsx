@@ -8,7 +8,10 @@ import { ROLE_LABEL, ROLE_LEVEL } from '../../lib/fmt.js';
 import { Bar, Card, Badge, Spinner, ErrorBox, Empty, useData, toast, Page, Field, Sheet } from '../../components/ui.jsx';
 import QR from '../../components/QR.jsx';
 
-const COLS = 'id,nik,name,role,department,supervisor_id,active,leave_quota';
+const COLS = 'id,nik,name,role,department,zone,brand,category,supervisor_id,active,leave_quota';
+// Zona, Brand, Kategori: diisi bebas, dengan saran dari nilai yang sudah dipakai karyawan lain.
+const EXTRA = [['zone', 'Zona', 'Misal: Zona A'], ['brand', 'Brand', 'Kosongkan bila tidak terkait brand'], ['category', 'Kategori', 'Misal: Cat, Elektrikal']];
+const extraText = (e) => EXTRA.map(([k]) => e[k]).filter(Boolean).join(' · ');
 const loadEmployees = () => select(supabase.from('employees').select(COLS).order('name'));
 
 export default function Employees() {
@@ -23,7 +26,7 @@ export default function Employees() {
   });
   const byId = data ? Object.fromEntries(data.map((e) => [e.id, e])) : {};
   const list = data ? data.filter((e) => (showInactive || e.active) &&
-    (!q || `${e.name} ${e.nik} ${e.department || ''}`.toLowerCase().includes(q.toLowerCase()))) : [];
+    (!q || `${e.name} ${e.nik} ${e.department || ''} ${extraText(e)}`.toLowerCase().includes(q.toLowerCase()))) : [];
   const sel = Object.keys(checked).filter((k) => checked[k]);
 
   const account = (e) => !e.active ? <Badge kind="badge-neutral">Nonaktif</Badge>
@@ -40,7 +43,7 @@ export default function Employees() {
           <button class="btn btn-sm btn-soft" disabled={!sel.length} onClick={() => go(`/admin/kartu?ids=${sel.join(',')}`)}><IdCard size={16} /> Cetak ID card ({sel.length})</button>
           <span class="flex-1" />
           <label class="input input-sm w-full sm:w-64"><Search size={14} class="opacity-50" />
-            <input type="search" placeholder="Cari nama / NIK / bagian" value={q} onInput={(e) => setQ(e.target.value)} /></label>
+            <input type="search" placeholder="Cari nama / NIK / bagian / zona / brand" value={q} onInput={(e) => setQ(e.target.value)} /></label>
         </div>
         <label class="label mb-2 cursor-pointer gap-2 text-sm"><input type="checkbox" class="toggle toggle-sm" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Tampilkan yang nonaktif</label>
         <ErrorBox error={err} onRetry={reload} />
@@ -56,7 +59,7 @@ export default function Employees() {
                   <tr class={`hover:bg-base-200/50 ${e.active ? '' : 'opacity-50'}`}>
                     <td><input type="checkbox" class="checkbox checkbox-sm" checked={!!checked[e.id]} onChange={(ev) => setChecked({ ...checked, [e.id]: ev.target.checked })} aria-label={`Pilih ${e.name}`} /></td>
                     <td><a class="link link-primary font-semibold no-underline" href={`#/admin/karyawan/${e.id}`}>{e.name}</a></td>
-                    <td>{e.nik}</td><td>{ROLE_LABEL[e.role]}</td><td>{e.department || '–'}</td>
+                    <td>{e.nik}</td><td>{ROLE_LABEL[e.role]}</td><td>{e.department || '–'}{extraText(e) && <div class="text-xs text-base-content/50">{extraText(e)}</div>}</td>
                     <td>{e.supervisor_id ? (byId[e.supervisor_id] || {}).name : '–'}</td>
                     <td>{account(e)}</td>
                   </tr>
@@ -81,7 +84,7 @@ export function EmployeeEdit({ params }) {
   const [err, setErr] = useState(null);
   const [data, loadErr] = useData(['employees', 'edit', params.id], async () => {
     const emps = await loadEmployees();
-    const e = isNew ? { nik: '', name: '', role: 'staff', department: '', supervisor_id: '', active: true, leave_quota: 12 } : emps.find((x) => x.id === params.id);
+    const e = isNew ? { nik: '', name: '', role: 'staff', department: '', zone: '', brand: '', category: '', supervisor_id: '', active: true, leave_quota: 12 } : emps.find((x) => x.id === params.id);
     if (!e) throw new Error('Karyawan tidak ditemukan');
     const sec = isNew ? null : (await rpc('hr_employee_secrets', { p_ids: [e.id] }))[0];
     return { emps, sec, e };
@@ -131,6 +134,12 @@ export function EmployeeEdit({ params }) {
               <input id="edept" class="input w-full" list="depts" value={f.department || ''} onInput={set('department')} placeholder="Misal: Kasir, Gudang" />
               <datalist id="depts">{depts.map((d) => <option value={d} />)}</datalist>
             </Field>
+            {EXTRA.map(([k, label, ph]) => (
+              <Field label={label} id={`e${k}`}>
+                <input id={`e${k}`} class="input w-full" list={`l${k}`} maxLength={40} value={f[k] || ''} onInput={set(k)} placeholder={ph} />
+                <datalist id={`l${k}`}>{[...new Set(data.emps.map((e) => e[k]).filter(Boolean))].sort().map((d) => <option value={d} />)}</datalist>
+              </Field>
+            ))}
           </div>
           {f.role !== 'store_manager' && (
             <Field label="Atasan langsung (yang menyetujui pengajuannya)" id="esup">

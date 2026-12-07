@@ -192,4 +192,13 @@ select 'audit terbaru', actor, action from audit_log order by id desc limit 5;
 -- reset akun budi
 select 'reset', length(hr_issue_activation(:'st'));
 reset role; select 'budi user_id setelah reset', user_id is null from employees where nik='ST001';
+-- Zona, Brand, Kategori (0006)
+select pg_temp.login(2);
+select hr_save_employee(jsonb_build_object('nik','ST088','name','Spg Cat','role','staff','department','Sales','zone','Zona A','brand','Avian','category','Cat','supervisor_id',:'tl')) as spg \gset
+select 'zbk tersimpan', zone, brand, category from employees where id = :'spg';
+select hr_save_employee(jsonb_build_object('id',:'spg','nik','ST088','name','Spg Cat','role','staff','department','Sales','supervisor_id',:'tl')) is not null;
+select 'zbk tetap bila tidak dikirim', zone, brand, category from employees where id = :'spg';
+select hr_save_employee(jsonb_build_object('id',:'spg','nik','ST088','name','Spg Cat','role','staff','department','Sales','zone','','brand','','category','Cat','supervisor_id',:'tl')) is not null;
+select 'zbk dikosongkan', zone is null, brand is null, category from employees where id = :'spg';
+select pg_temp.login(5); select 'staff baca kolom zona tanpa error', count(*) from employees where zone is not null or category is not null;
 select 'SEMUA TES SELESAI';
