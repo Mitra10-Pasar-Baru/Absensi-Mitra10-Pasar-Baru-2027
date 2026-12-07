@@ -2,7 +2,8 @@
 import { useState, useEffect } from 'preact/hooks';
 import { LogIn, Tablet } from 'lucide-preact';
 import { supabase, nikToEmail, errMsg } from '../lib/supabase.js';
-import { demoQuery } from './backend.js';
+// Dimuat dinamis & hanya di mode demo, agar database simulasi tidak ikut terbawa di build produksi.
+const demoQuery = (q) => (import.meta.env.VITE_DEMO === '1' ? import('./backend.js').then((m) => m.demoQuery(q)) : Promise.reject(new Error('demo')));
 
 const ROLE_NAME = { store_manager: 'Store Manager', manager: 'Manager', hr: 'HR', team_leader: 'Team Leader', staff: 'Staff' };
 // Akun contoh dipilih dari data yang dimuat: Store Manager, semua Manager, HR,
