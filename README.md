@@ -38,7 +38,7 @@ Yang dibutuhkan: akun **Supabase** (database, gratis) dan akun **Vercel** atau *
 ### 1. Buat database di Supabase
 1. Buka https://supabase.com → **Start your project** → masuk dengan GitHub.
 2. **New project**: nama `absensi-mitra10`, buat password database (simpan baik-baik), Region **Southeast Asia (Singapore)**.
-3. Setelah project siap, buka **SQL Editor** → **New query**, salin seluruh isi file [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql), tempel, lalu **Run**. Harus muncul “Success”. Ulangi dengan [`0002_aturan_approval.sql`](supabase/migrations/0002_aturan_approval.sql) lalu [`0003_hak_akses.sql`](supabase/migrations/0003_hak_akses.sql) [`0004_tl_satu_bagian.sql`](supabase/migrations/0004_tl_satu_bagian.sql), dan [`0005_hr_tanpa_atasan_satuan_jam.sql`](supabase/migrations/0005_hr_tanpa_atasan_satuan_jam.sql), berurutan.
+3. Setelah project siap, buka **SQL Editor** → **New query**, salin seluruh isi file [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql), tempel, lalu **Run**. Harus muncul “Success”. Ulangi dengan [`0002_aturan_approval.sql`](supabase/migrations/0002_aturan_approval.sql) lalu [`0003_hak_akses.sql`](supabase/migrations/0003_hak_akses.sql), [`0004_tl_satu_bagian.sql`](supabase/migrations/0004_tl_satu_bagian.sql), [`0005_hr_tanpa_atasan_satuan_jam.sql`](supabase/migrations/0005_hr_tanpa_atasan_satuan_jam.sql), dan [`0006_zona_brand_kategori.sql`](supabase/migrations/0006_zona_brand_kategori.sql), berurutan.
 4. Buka **Authentication → Sign In / Providers → Email**, matikan **Confirm email**, lalu **Save**. (Karyawan login dengan NIK, bukan email sungguhan.)
 5. Kembali ke **SQL Editor**, jalankan (ganti NIK dengan NIK Anda):
    ```sql
