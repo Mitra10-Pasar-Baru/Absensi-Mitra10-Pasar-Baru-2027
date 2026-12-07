@@ -126,7 +126,7 @@ export default function ScheduleEditor() {
             {emps.map((e) => <div class="flex items-center justify-between border-b border-base-300 py-1 last:border-0"><span>{e.name}</span><button class="btn btn-link btn-xs" onClick={() => fillRow(e.id)}>Isi hari kosong dengan {brush || '–'}</button></div>)}
           </div>
         </details>
-        <p class="mt-2 text-xs text-base-content/50">Sel bergaris = belum disimpan. Jadwal draf hanya terlihat oleh HR & Store Manager. Setelah terbit, perubahan oleh karyawan harus lewat pengajuan dan approval atasan.</p>
+        <p class="mt-2 text-xs text-base-content/50">Sel bergaris = belum disimpan. Jadwal draf hanya terlihat oleh Manager, HR, Store Manager, dan Team Leader untuk timnya. Setelah terbit, perubahan oleh karyawan harus lewat pengajuan dan approval atasan.</p>
         {ask && (
           <Sheet title="Konfirmasi" onClose={() => setAsk(null)}>
             <p>{ask.text}</p>
