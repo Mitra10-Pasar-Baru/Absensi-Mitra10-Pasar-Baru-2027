@@ -58,8 +58,8 @@ export default function Employees() {
                 {list.map((e) => (
                   <tr class={`hover:bg-base-200/50 ${e.active ? '' : 'opacity-50'}`}>
                     <td><input type="checkbox" class="checkbox checkbox-sm" checked={!!checked[e.id]} onChange={(ev) => setChecked({ ...checked, [e.id]: ev.target.checked })} aria-label={`Pilih ${e.name}`} /></td>
-                    <td><a class="link link-primary font-semibold no-underline" href={`#/admin/karyawan/${e.id}`}>{e.name}</a></td>
-                    <td>{e.nik}</td><td>{ROLE_LABEL[e.role]}</td><td>{e.department || '–'}{extraText(e) && <div class="text-xs text-base-content/50">{extraText(e)}</div>}</td>
+                    <td><a class="link link-primary font-semibold no-underline" href={`#/admin/karyawan/${e.id}`}>{e.name}</a>{extraText(e) && <div class="text-xs text-base-content/50">{extraText(e)}</div>}</td>
+                    <td>{e.nik}</td><td>{ROLE_LABEL[e.role]}</td><td>{e.department || '–'}</td>
                     <td>{e.supervisor_id ? (byId[e.supervisor_id] || {}).name : '–'}</td>
                     <td>{account(e)}</td>
                   </tr>
