@@ -10,8 +10,13 @@ const migrations = Object.entries(import.meta.glob('../../supabase/migrations/*.
 import seedSql from '../../dev/seed-demo.sql?raw';
 import extraSql from './seed-extra.sql?raw';
 import tokoSql from './seed-mitra10.sql?raw';
+import tokoExtraSql from './seed-toko-extra.sql?raw';
+// Data karyawan asli (dibuat dev/demo-dari-form.py, tidak disimpan di git). Bila ada, menggantikan data contoh.
+const realData = Object.entries(import.meta.glob('./data/*.sql', { query: '?raw', import: 'default', eager: true }))
+  .sort(([a], [b]) => a.localeCompare(b)).map(([, sql]) => sql);
+const seeds = realData.length ? [...realData, tokoExtraSql] : [seedSql, tokoSql, extraSql];
 
-const DB_NAME = 'absensi-demo-v2';
+const DB_NAME = 'absensi-demo-v3';
 // pgcrypto diganti fungsi setara agar tidak perlu memuat ekstensi tambahan di browser.
 const PGCRYPTO_SHIM = `
 create schema if not exists extensions;
@@ -44,7 +49,7 @@ async function create() {
   }
   const has = await db.query("select to_regclass('public.employees') is not null as ok");
   if (!has.rows[0].ok) {
-    for (const sql of [stubSql, ...migrations, seedSql, tokoSql, extraSql]) await db.exec(prep(sql));
+    for (const sql of [stubSql, ...migrations, ...seeds]) await db.exec(prep(sql));
   }
   return db;
 }
@@ -197,6 +202,9 @@ export async function demoFetch(input, init = {}) {
 }
 
 // Daftar QR yang bisa "dipindai" di mode demo (kamera tidak tersedia di pratinjau).
+// Query baca saja untuk komponen simulasi (dijalankan berurutan dengan request lain).
+export const demoQuery = (sql) => serial(async () => (await (await getDb()).query(sql)).rows);
+
 export const demoQrChoices = () => serial(async () => {
   const db = await getDb();
   const emp = await db.query(`select e.name, e.nik, e.role::text as role, e.qr_token from employees e where e.active order by e.role, e.name`);
