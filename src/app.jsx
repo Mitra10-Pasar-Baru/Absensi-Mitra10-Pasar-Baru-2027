@@ -19,6 +19,8 @@ const ApprovalDetail = lazy(() => import('./pages/Approvals.jsx').then((m) => ({
 import Team from './pages/Team.jsx';
 const Report = lazy(() => import('./pages/Report.jsx'));
 const LpPintu = lazy(() => import('./pages/LpPintu.jsx'));
+const LpDoor = lazy(() => import('./pages/LpDoor.jsx'));
+const Export = lazy(() => import('./pages/admin/Export.jsx'));
 import Menu from './pages/Menu.jsx';
 const Employees = lazy(() => import('./pages/admin/Employees.jsx'));
 const EmployeeEdit = lazy(() => import('./pages/admin/Employees.jsx').then((m) => ({ default: m.EmployeeEdit })));
@@ -54,6 +56,7 @@ const ROUTES = [
   ['/admin/tablet', Devices, (p) => p.is_admin],
   ['/admin/audit', Audit, (p) => p.can_audit],
   ['/admin/pengaturan', Settings, (p) => p.is_admin],
+  ['/admin/tarik', Export, (p) => p.can_export],
 ];
 
 function Tabs({ path, profile, pending }) {
@@ -133,6 +136,15 @@ export default function App() {
   if (route.path === '/aktivasi' || route.path === '/login') { go(profile.lp_pintu ? '/lp' : '/'); return null; }
   // Akun LP-PK (akun bersama di HP pintu) hanya membuka rekap LP dan menu.
   if (profile.lp_pintu && route.path !== '/lp' && route.path !== '/menu') { go('/lp'); return null; }
+
+  // Tablet pintu LP-PK: layar penuh landscape tanpa menu bawah.
+  if (profile.lp_pintu && route.path === '/lp') {
+    return (
+      <Ctx.Provider value={{ profile, shifts: prof.data.shifts, pending: 0, reloadProfile: () => qc.invalidateQueries({ queryKey: ['profile'] }) }}>
+        <Suspense fallback={<Spinner />}><LpDoor /></Suspense><Toaster />
+      </Ctx.Provider>
+    );
+  }
 
   let Page = null, params = {};
   for (const [pat, C, allow] of ROUTES) {

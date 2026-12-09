@@ -89,7 +89,7 @@ function ReqLines({ reqs }) {
   ));
 }
 
-function Kesesuaian({ rows, shifts, q }) {
+export function Kesesuaian({ rows, shifts, q }) {
   const [f, setF] = useState('tidak');
   const bad = rows.filter((r) => TIDAK_SESUAI.includes(r.status));
   const ok = rows.filter((r) => r.status === 'sesuai' || r.status === 'libur');
@@ -127,7 +127,7 @@ function Kesesuaian({ rows, shifts, q }) {
   </>);
 }
 
-function Izin({ type, date, dept, q, today }) {
+export function Izin({ type, date, dept, q, today }) {
   const [rows, err, reload] = useData(['lp', 'izin', type, date, dept], () => rpc('lp_izin', { p_date: date, p_type: type, p_dept: dept || null }),
     { refetchInterval: date === today ? 60_000 : false });
   const [f, setF] = useState('semua');

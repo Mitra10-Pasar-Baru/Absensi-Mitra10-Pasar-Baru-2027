@@ -1,0 +1,307 @@
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useQueryClient } from '@tanstack/react-query';
+import { Clock3, Coffee, DoorOpen, Menu as IMenu, Wifi, WifiOff, ClipboardCheck, CalendarCheck, Smartphone } from 'lucide-preact';
+import { useApp } from '../app.jsx';
+import { rpc } from '../lib/supabase.js';
+import { fmtTime, fmtDateLong, hhmm, initials } from '../lib/fmt.js';
+import { ErrorBox, Spinner, useData } from '../components/ui.jsx';
+import Scanner, { snapshot } from '../components/Scanner.jsx';
+import { Kesesuaian, Izin } from './LpPintu.jsx';
+
+// Tablet pintu karyawan untuk akun LP-PK (desain "A revisi", landscape):
+// kiri kamera + jenis scan (Absen / Istirahat / Dinas Luar) + hasil scan + scan terakhir,
+// kanan rekap hari ini: Absensi (3 angka + daftar istirahat & keluar), Kesesuaian jadwal, Izin HP, Dinas luar.
+
+let audioCtx;
+function beep(ok) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    (ok ? [[880, 0, 0.12]] : [[300, 0, 0.15], [300, 0.22, 0.15]]).forEach(([fq, t, d]) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.value = fq; o.connect(g); g.connect(audioCtx.destination);
+      g.gain.setValueAtTime(0.2, audioCtx.currentTime + t);
+      o.start(audioCtx.currentTime + t); o.stop(audioCtx.currentTime + t + d);
+    });
+  } catch { /* tanpa suara */ }
+}
+
+const MODES = [
+  ['absen', 'Absen', 'masuk / pulang', Clock3],
+  ['istirahat', 'Istirahat', 'keluar / kembali', Coffee],
+  ['dinas_luar', 'Dinas Luar', 'keluar / kembali', DoorOpen],
+];
+const MODE_LABEL = { absen: 'Absen', istirahat: 'Istirahat', dinas_luar: 'Dinas Luar' };
+
+function Clock() {
+  const [now, setNow] = useState(new Date());
+  useEffect(() => { const h = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(h); }, []);
+  return (
+    <div class="text-right leading-tight">
+      <b class="font-mono text-2xl tabular-nums">{now.toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false })}</b>
+      <div class="text-xs opacity-85">{fmtDateLong(now)}</div>
+    </div>
+  );
+}
+
+// Teks & warna kartu hasil scan
+function verdictOf(r) {
+  if (!r) return null;
+  const t = fmtTime(r.time);
+  if (r.status === 'error') return ['bad', 'GAGAL', r.message];
+  if (r.status === 'tidak_dikenal') return ['bad', 'QR TIDAK DIKENAL', 'Bukan QR karyawan. Minta karyawan membuka QR Saya atau memakai ID card.'];
+  if (r.status === 'nonaktif') return ['bad', 'KARYAWAN NONAKTIF', r.name || ''];
+  if (r.status === 'duplikat') return ['muted', 'SUDAH TERCATAT', 'Scan yang sama baru saja tercatat.'];
+  const k = r.kind;
+  if (k === 'masuk') return r.late_minutes > 0 ? ['warn', `MASUK ${t}`, `Terlambat ${r.late_minutes} menit`] : ['ok', `MASUK ${t}`, r.shift ? 'Tepat waktu' : 'Tidak ada jadwal hari ini'];
+  if (k === 'pulang') return r.early_minutes > 0 ? ['warn', `PULANG ${t}`, `Pulang ${r.early_minutes} menit lebih awal`] : ['ok', `PULANG ${t}`, 'Absen pulang tercatat'];
+  if (k === 'istirahat_keluar') return ['ok', `ISTIRAHAT ${t}`, 'Keluar istirahat tercatat'];
+  if (k === 'istirahat_kembali') return r.verdict === 'lewat_batas' ? ['bad', `KEMBALI ${t}`, `Istirahat ${r.minutes} menit, lewat batas`] : ['ok', `KEMBALI ${t}`, `Istirahat ${r.minutes} menit`];
+  if (k === 'dinas_keluar') {
+    if (r.verdict === 'tanpa_izin') return ['bad', 'TIDAK ADA IZIN', 'Belum ada pengajuan dinas luar hari ini. Keluar tetap dicatat.'];
+    if (r.verdict === 'menunggu_approval') return ['bad', 'IZIN BELUM DISETUJUI', `Menunggu persetujuan ${(r.request && r.request.approver) || 'atasan'}. Keluar tetap dicatat.`];
+    return ['ok', `KELUAR ${t}`, 'Dinas luar disetujui'];
+  }
+  if (k === 'dinas_kembali') {
+    if (r.verdict === 'lewat_izin') return ['bad', `KEMBALI ${t}`, `Lewat jam izin (s.d. ${hhmm(r.request && r.request.end)})`];
+    if (r.verdict === 'tanpa_izin') return ['bad', `KEMBALI ${t}`, 'Dinas luar tanpa izin disetujui'];
+    return ['ok', `KEMBALI ${t}`, `Dinas luar ${r.minutes} menit, sesuai izin`];
+  }
+  return ['muted', '', ''];
+}
+const TONE = {
+  ok: ['border-success', 'bg-success text-success-content', 'bg-success/15 text-success'],
+  warn: ['border-warning', 'bg-warning text-warning-content', 'bg-warning/20 text-warning'],
+  bad: ['border-error', 'bg-error text-error-content', 'bg-error/15 text-error'],
+  muted: ['border-base-300', 'bg-base-300', 'bg-base-200 text-base-content/70'],
+};
+
+function izinText(list, type) {
+  const xs = (list || []).filter((x) => x.type === type);
+  if (!xs.length) return 'Tidak ada';
+  const ok = xs.find((x) => x.status === 'approved');
+  if (ok) return `${hhmm(ok.start)} → ${hhmm(ok.end)}`;
+  return 'Menunggu approval';
+}
+
+function ResultCard({ r }) {
+  if (!r) {
+    return (
+      <div class="flex min-h-36 items-center gap-3 rounded-2xl border-2 border-dashed border-base-300 bg-base-100 p-4 text-base-content/60">
+        Pilih jenis scan, lalu minta karyawan menunjukkan QR (di HP atau ID card) ke kamera.
+      </div>
+    );
+  }
+  const [tone, big, sub] = verdictOf(r);
+  const [border, badge, soft] = TONE[tone];
+  const person = r.name && r.status !== 'tidak_dikenal';
+  return (
+    <div class={`rounded-2xl border-2 bg-base-100 p-4 ${border}`}>
+      <div class="flex items-center gap-3">
+        {r.photo ? <img class="h-14 w-14 shrink-0 -scale-x-100 rounded-full object-cover" src={r.photo} alt="" />
+          : <div class={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-lg font-extrabold ${soft}`}>{person ? initials(r.name) : '?'}</div>}
+        <div class="min-w-0 flex-1">
+          <b class="block truncate text-xl">{person ? r.name : 'Tidak dikenal'}</b>
+          {person && <div class="truncate text-sm text-base-content/60">{r.nik || ''}{r.department ? ` · ${r.department}` : ''}{r.shift ? ` · ${r.shift} ${fmtTime(r.shift_start)}–${fmtTime(r.shift_end)}` : ''}</div>}
+        </div>
+        {big && <span class={`shrink-0 rounded-xl px-3 py-2 text-base font-extrabold ${badge}`}>{big}</span>}
+      </div>
+      {sub && <div class={`mt-2 text-sm font-semibold ${tone === 'bad' ? 'text-error' : tone === 'warn' ? 'text-warning' : 'text-base-content/70'}`}>{sub}</div>}
+      {r.status === 'ok' && (
+        <div class="mt-2 grid grid-cols-3 gap-2 text-sm">
+          <div class="rounded-lg bg-base-200/70 px-2 py-1.5"><span class="text-xs text-base-content/60">Absen</span><div class="font-bold">{r.check_in ? `Masuk ${fmtTime(r.check_in)}` : 'Belum absen'}</div></div>
+          <div class="rounded-lg bg-base-200/70 px-2 py-1.5"><span class="text-xs text-base-content/60">Dinas luar</span><div class="font-bold">{izinText(r.izin, 'dinas_luar')}</div></div>
+          <div class="rounded-lg bg-base-200/70 px-2 py-1.5"><span class="text-xs text-base-content/60">Izin HP</span><div class="font-bold">{izinText(r.izin, 'pakai_hp')}</div></div>
+        </div>
+      )}
+      {r.request && r.request.status === 'approved' && r.mode === 'dinas_luar' && (
+        <div class="mt-2 text-sm text-success">Disetujui {r.request.decider || 'atasan'} · {hhmm(r.request.start)}–{hhmm(r.request.end)} · {r.request.reason}</div>
+      )}
+    </div>
+  );
+}
+
+const SCAN_TXT = {
+  masuk: ['Absen masuk', 'text-primary'], pulang: ['Absen pulang', 'text-primary'],
+  istirahat_keluar: ['Istirahat keluar', 'text-warning'], istirahat_kembali: ['Kembali istirahat', 'text-warning'],
+  dinas_keluar: ['Dinas luar keluar', 'text-info'], dinas_kembali: ['Kembali dinas luar', 'text-info'],
+  tidak_dikenal: ['QR tidak dikenal', 'text-error'], nonaktif: ['Karyawan nonaktif', 'text-error'],
+};
+
+function Recent({ tick }) {
+  const [list] = useData(['lp', 'recent', tick], () => rpc('lp_recent_scans', { p_limit: 8 }), { refetchInterval: 30_000 });
+  return (
+    <div class="min-h-0 flex-1 overflow-auto rounded-2xl bg-base-100 px-4 py-2 text-sm">
+      <div class="py-1 text-xs font-bold tracking-wide text-base-content/60">SCAN TERAKHIR</div>
+      {!list ? <Spinner /> : list.length ? list.map((s) => {
+        const [l, c] = SCAN_TXT[s.kind] || [s.kind, ''];
+        return (
+          <div class="flex justify-between gap-2 border-b border-base-200 py-1.5 last:border-0">
+            <span class="truncate">{fmtTime(s.time)} · {s.name || '–'}</span>
+            <b class={`shrink-0 ${s.note ? 'text-error' : c}`}>{l}{s.note ? ' · ' + (/tanpa/i.test(s.note) ? 'tanpa izin' : /belum disetujui/.test(s.note) ? 'izin belum disetujui' : 'lewat batas') : ''}</b>
+          </div>
+        );
+      }) : <div class="py-3 text-base-content/50">Belum ada scan hari ini.</div>}
+    </div>
+  );
+}
+
+const EXIT_ST = {
+  istirahat: (x) => [`Sedang istirahat · ${x.minutes} mnt`, 'badge-warning'],
+  istirahat_lewat: (x) => [`Istirahat · lewat ${x.minutes - x.limit} mnt`, 'badge-error'],
+  kembali: (x) => [`Sudah kembali · istirahat ${x.minutes} mnt`, 'badge-success'],
+  kembali_lewat: (x) => [`Kembali · istirahat ${x.minutes} mnt (lewat)`, 'badge-error'],
+  dinas_luar: (x) => [`Dinas luar · disetujui, s.d. ${hhmm(x.request && x.request.end)}`, 'badge-info'],
+  dinas_lewat: (x) => [`Dinas luar · lewat izin (s.d. ${hhmm(x.request && x.request.end)})`, 'badge-error'],
+  dinas_tanpa_izin: (x) => [x.request && x.request.status === 'pending' ? 'Dinas luar · izin belum disetujui' : 'Dinas luar · tanpa izin', 'badge-error'],
+  kembali_dinas: () => ['Kembali dinas luar · sesuai izin', 'badge-success'],
+  kembali_lewat_izin: () => ['Kembali dinas luar · lewat izin', 'badge-error'],
+  kembali_tanpa_izin: () => ['Kembali dinas luar · tanpa izin', 'badge-error'],
+};
+
+function AbsensiTab({ rows, exits, q }) {
+  const kerja = rows.filter((r) => r.is_work);
+  const hadir = rows.filter((r) => r.check_in).length;
+  const telat = rows.filter((r) => r.status === 'terlambat').length;
+  const absen = rows.filter((r) => r.status === 'tidak_hadir').length;
+  const list = (exits || []).filter((x) => !q || `${x.name} ${x.nik} ${x.department || ''}`.toLowerCase().includes(q));
+  const nIst = (exits || []).filter((x) => x.kind === 'istirahat' && !x.back_at).length;
+  const nDl = (exits || []).filter((x) => x.kind === 'dinas_luar' && !x.back_at).length;
+  return (<>
+    <div class="mb-3 grid grid-cols-3 gap-2">
+      <div class="rounded-xl bg-base-100 px-4 py-3"><div class="text-xs text-base-content/60">Hadir / terjadwal</div><b class="text-3xl">{hadir}<span class="text-lg text-base-content/50">/{kerja.length}</span></b></div>
+      <div class="rounded-xl bg-base-100 px-4 py-3"><div class="text-xs text-base-content/60">Terlambat</div><b class={`text-3xl ${telat ? 'text-warning' : ''}`}>{telat}</b></div>
+      <div class="rounded-xl bg-base-100 px-4 py-3"><div class="text-xs text-base-content/60">Tidak hadir</div><b class={`text-3xl ${absen ? 'text-error' : ''}`}>{absen}</b></div>
+    </div>
+    <div class="rounded-2xl bg-base-100 px-4 pb-2 text-sm">
+      <div class="flex flex-wrap items-center gap-2 py-3">
+        <b class="text-base">Karyawan istirahat &amp; keluar</b>
+        <span class="badge badge-soft badge-warning badge-sm font-bold">{nIst} istirahat</span>
+        <span class="badge badge-soft badge-info badge-sm font-bold">{nDl} dinas luar</span>
+        <span class="ml-auto text-xs text-base-content/50">Yang sedang di luar di atas</span>
+      </div>
+      <div class="grid grid-cols-[1.8fr_0.9fr_1.3fr_2.5fr] gap-2 border-b border-base-300 pb-2 text-xs font-bold text-base-content/60">
+        <span>NAMA KARYAWAN</span><span>SHIFT</span><span>JAM SCAN</span><span>STATUS</span>
+      </div>
+      {list.length ? list.map((x) => {
+        const [l, k] = (EXIT_ST[x.status] || (() => [x.status, 'badge-neutral']))(x);
+        return (
+          <div class="grid grid-cols-[1.8fr_0.9fr_1.3fr_2.5fr] items-center gap-2 border-b border-base-200 py-2 last:border-0">
+            <span class="min-w-0"><b class="block truncate">{x.name}</b><span class="text-xs text-base-content/50">{x.department || '–'}</span></span>
+            <span>{x.shift || '–'}</span>
+            <span>{x.back_at ? `${fmtTime(x.out_at)} → ${fmtTime(x.back_at)}` : `${fmtTime(x.out_at)} keluar`}</span>
+            <span><span class={`badge badge-soft h-auto whitespace-normal py-1 text-left font-bold ${k}`}>{l}</span></span>
+          </div>
+        );
+      }) : <p class="py-6 text-center text-base-content/50">Belum ada karyawan yang istirahat atau keluar hari ini.</p>}
+    </div>
+  </>);
+}
+
+const TABS = [['absen', 'Absensi', ClipboardCheck], ['jadwal', 'Kesesuaian jadwal', CalendarCheck], ['hp', 'Izin HP', Smartphone], ['luar', 'Dinas luar', DoorOpen]];
+
+export default function LpDoor() {
+  const { profile: p, shifts } = useApp();
+  const qc = useQueryClient();
+  const [mode, setMode] = useState('absen');
+  const [result, setResult] = useState(null);
+  const [tab, setTab] = useState('absen');
+  const [dept, setDept] = useState('');
+  const [online, setOnline] = useState(navigator.onLine);
+  const [tick, setTick] = useState(0);
+  const busy = useRef(false);
+  const last = useRef({ text: '', t: 0, mode: '' });
+  const modeRef = useRef(mode); modeRef.current = mode;
+
+  const [rows, err, reload] = useData(['lp', 'rekap', p.today], () => rpc('lp_rekap', { p_date: p.today }), { refetchInterval: 60_000 });
+  const [exits] = useData(['lp', 'exits', p.today, tick], () => rpc('lp_exits', { p_date: p.today }), { refetchInterval: 30_000 });
+  const depts = useMemo(() => [...new Set((rows || []).map((r) => r.department).filter(Boolean))].sort(), [rows]);
+  const fr = useMemo(() => (rows || []).filter((r) => !dept || r.department === dept), [rows, dept]);
+  const fx = useMemo(() => (exits || []).filter((r) => !dept || r.department === dept), [exits, dept]);
+
+  useEffect(() => {
+    const on = () => setOnline(true), off = () => setOnline(false);
+    addEventListener('online', on); addEventListener('offline', off);
+    let lock;
+    const wake = () => navigator.wakeLock && navigator.wakeLock.request('screen').then((l) => { lock = l; }).catch(() => {});
+    wake(); document.addEventListener('visibilitychange', wake);
+    return () => { removeEventListener('online', on); removeEventListener('offline', off); document.removeEventListener('visibilitychange', wake); lock && lock.release(); };
+  }, []);
+
+  const onScan = async (text, video) => {
+    const now = Date.now(), m = modeRef.current;
+    if (busy.current || (text === last.current.text && m === last.current.mode && now - last.current.t < 6000)) return;
+    last.current = { text, t: now, mode: m };
+    busy.current = true;
+    const photo = snapshot(video);
+    try {
+      const r = await rpc('lp_scan', { p_qr: text, p_mode: m, p_photo: photo });
+      const [tone] = verdictOf(r);
+      beep(tone === 'ok' || tone === 'muted');
+      navigator.vibrate && navigator.vibrate(tone === 'bad' ? [80, 60, 80] : 60);
+      setResult({ ...r, photo });
+      setOnline(true);
+      setTick((x) => x + 1);
+      qc.invalidateQueries({ queryKey: ['lp'] });
+    } catch (e) {
+      beep(false);
+      setResult({ status: 'error', message: /Failed to fetch|Tidak ada koneksi/i.test(e.message) ? 'Tidak ada koneksi internet. Scan belum tercatat, ulangi setelah online.' : e.message });
+      if (!navigator.onLine) setOnline(false);
+    }
+    setTimeout(() => { busy.current = false; }, 800);
+  };
+
+  return (
+    <div class="flex h-[100dvh] flex-col bg-base-200">
+      <header class="noprint shrink-0">
+        <div class="flex h-16 items-center gap-4 bg-primary px-5 text-primary-content">
+          <span class="rounded-lg bg-white px-2.5 py-1 text-lg font-black text-primary">MITRA<span class="text-error">10</span></span>
+          <div class="leading-tight"><div class="text-[11px] tracking-[0.15em] opacity-85">PINTU KARYAWAN · PASAR BARU</div><b class="text-base">LP-PK · Scan &amp; Rekap</b></div>
+          <div class="ml-auto"><Clock /></div>
+          <span class={`badge badge-sm font-bold ${online ? 'badge-success' : 'badge-error'}`}>{online ? <Wifi size={12} /> : <WifiOff size={12} />} {online ? 'Online' : 'Offline'}</span>
+          <a href="#/menu" class="btn btn-ghost btn-sm btn-square text-primary-content" aria-label="Menu"><IMenu size={20} /></a>
+        </div>
+        <div class="h-1.5" style="background: linear-gradient(90deg,#e2231a 0 33%,#ffcc00 33% 66%,#fff 66%)" />
+      </header>
+      <main class="grid min-h-0 flex-1 gap-4 overflow-auto p-4 md:grid-cols-[minmax(340px,500px)_1fr] md:overflow-hidden">
+        <section class="flex min-h-0 flex-col gap-3">
+          <div class="relative">
+            <Scanner camera="user" onScan={onScan} hint="Arahkan QR karyawan ke kamera" height={210} />
+            <span class="pointer-events-none absolute left-3 top-3 z-10 rounded-md bg-primary px-2 py-1 text-xs font-bold text-primary-content">Mode: {MODE_LABEL[mode]}</span>
+          </div>
+          <div>
+            <div class="mb-1.5 text-xs font-bold tracking-wide text-base-content/60">PILIH JENIS SCAN</div>
+            <div class="grid grid-cols-3 gap-2" role="group" aria-label="Jenis scan">
+              {MODES.map(([k, l, d, I]) => (
+                <button type="button" aria-pressed={mode === k} onClick={() => { setMode(k); last.current = { text: '', t: 0, mode: '' }; }}
+                  class={`flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-xl border-2 ${mode === k ? 'border-primary bg-primary text-primary-content' : 'border-base-300 bg-base-100'}`}>
+                  <I size={20} class={mode === k ? 'text-warning' : 'text-primary'} />
+                  <b class="text-sm">{l}</b><span class={`text-[11px] ${mode === k ? 'opacity-85' : 'text-base-content/60'}`}>{d}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <ResultCard r={result} />
+          <Recent tick={tick} />
+        </section>
+        <section class="flex min-h-0 min-w-0 flex-col gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            {TABS.map(([k, l, I]) => (
+              <button type="button" onClick={() => setTab(k)} class={`btn btn-sm h-10 rounded-xl ${tab === k ? 'btn-primary' : 'border-0 bg-base-100'}`}><I size={16} /> {l}</button>
+            ))}
+            <select class="select select-sm ml-auto h-10 w-auto rounded-xl" value={dept} onChange={(e) => setDept(e.target.value)} aria-label="Bagian">
+              <option value="">Semua bagian</option>
+              {depts.map((d) => <option value={d}>{d}</option>)}
+            </select>
+          </div>
+          <div class="min-h-0 flex-1 overflow-auto pb-2">
+            <ErrorBox error={err} onRetry={reload} />
+            {tab === 'absen' && (rows ? <AbsensiTab rows={fr} exits={fx} q="" /> : !err && <Spinner />)}
+            {tab === 'jadwal' && (rows ? <Kesesuaian rows={fr} shifts={shifts} q="" /> : !err && <Spinner />)}
+            {tab === 'hp' && <Izin type="pakai_hp" date={p.today} dept={dept} q="" today={p.today} />}
+            {tab === 'luar' && <Izin type="dinas_luar" date={p.today} dept={dept} q="" today={p.today} />}
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}

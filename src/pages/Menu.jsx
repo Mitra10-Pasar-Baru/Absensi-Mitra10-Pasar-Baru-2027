@@ -1,4 +1,4 @@
-import { QrCode, Users, BarChart3, UserCog, CalendarRange, Tablet, ScrollText, Settings2, LogOut, ChevronRight, ShieldCheck } from 'lucide-preact';
+import { QrCode, Users, BarChart3, UserCog, CalendarRange, Tablet, ScrollText, Settings2, LogOut, ChevronRight, ShieldCheck, FileSpreadsheet } from 'lucide-preact';
 import { useApp } from '../app.jsx';
 import { supabase } from '../lib/supabase.js';
 import { Bar, Avatar, Page } from '../components/ui.jsx';
@@ -7,7 +7,7 @@ export default function Menu() {
   const { profile: p } = useApp();
   const lead = p.has_subordinates || p.is_admin;
   const items = p.lp_pintu ? [
-    ['#/lp', ShieldCheck, 'Rekap LP-PK', 'Absensi, kesesuaian jadwal, izin HP, dinas luar'],
+    ['#/lp', ShieldCheck, 'Tablet pintu: Scan & Rekap', 'Absen, istirahat, dinas luar, rekap hari ini'],
   ] : [
     ['#/qr', QrCode, 'QR Saya', 'Untuk absen di tablet pintu'],
     lead && ['#/tim', Users, 'Kehadiran tim', 'Siapa yang sudah masuk hari ini'],
@@ -16,6 +16,7 @@ export default function Menu() {
     !p.is_admin && p.can_edit_schedule && ['#/admin/jadwal', CalendarRange, 'Susun jadwal tim', 'Isi jadwal anggota tim; diterbitkan Manager/HR'],
   ].filter(Boolean);
   const admin = p.is_admin ? [
+    p.can_export && ['#/admin/tarik', FileSpreadsheet, 'Tarik data absensi (Excel)', 'Harian, mingguan, bulanan, periode'],
     ['#/admin/karyawan', UserCog, 'Karyawan', 'Tambah karyawan, atasan, kode aktivasi, QR'],
     ['#/admin/jadwal', CalendarRange, 'Susun jadwal bulanan', 'Isi & terbitkan jadwal'],
     ['#/admin/tablet', Tablet, 'Tablet pintu', 'Daftarkan tablet untuk scan'],
