@@ -11,7 +11,7 @@ let seq = 0;
  * camera: 'user' (kamera depan, tablet di pintu) | 'environment' (kamera belakang, HP atasan)
  * onScan(text, videoEl) dipanggil setiap QR terbaca.
  */
-export default function Scanner({ camera = 'environment', onScan, paused = false, hint, height = 300 }) {
+export default function Scanner({ camera = 'environment', onScan, paused = false, hint, height = 300, fps = 8 }) {
   const id = useRef(`qr-reader-${++seq}`);
   const box = useRef();
   const scanner = useRef();
@@ -25,7 +25,7 @@ export default function Scanner({ camera = 'environment', onScan, paused = false
     scanner.current = s;
     s.start(
       { facingMode: camera },
-      { fps: 8, disableFlip: false },
+      { fps, disableFlip: false },
       (text) => cb.current && cb.current(text, box.current && box.current.querySelector('video')),
       () => {},
     ).catch((e) => {

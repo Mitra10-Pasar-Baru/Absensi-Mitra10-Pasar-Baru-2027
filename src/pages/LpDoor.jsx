@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useQueryClient } from '@tanstack/react-query';
-import { Clock3, Coffee, DoorOpen, Menu as IMenu, Wifi, WifiOff, ClipboardCheck, CalendarCheck, Smartphone } from 'lucide-preact';
+import { Clock3, Coffee, DoorOpen, Menu as IMenu, Wifi, WifiOff, ClipboardCheck, CalendarCheck, Smartphone, CloudUpload } from 'lucide-preact';
 import { useApp } from '../app.jsx';
-import { rpc } from '../lib/supabase.js';
+import { supabase, rpc } from '../lib/supabase.js';
+import { makeQueue } from '../lib/queue.js';
+import { buildState, decide, sha256 } from '../lib/doorLocal.js';
 import { fmtTime, fmtDateLong, hhmm, initials } from '../lib/fmt.js';
 import { ErrorBox, Spinner, useData } from '../components/ui.jsx';
 import Scanner, { snapshot } from '../components/Scanner.jsx';
@@ -11,6 +13,18 @@ import { Kesesuaian, Izin } from './LpPintu.jsx';
 // Tablet pintu karyawan untuk akun LP-PK (desain "A revisi", landscape):
 // kiri kamera + jenis scan (Absen / Istirahat / Dinas Luar) + hasil scan + scan terakhir,
 // kanan rekap hari ini: Absensi (3 angka + daftar istirahat & keluar), Kesesuaian jadwal, Izin HP, Dinas luar.
+// Versi gabungan: hasil scan diputuskan instan dari data hari ini (lp_snapshot) yang disimpan di tablet,
+// lalu scan dikirim berurutan di latar belakang (lp_scan_at) dengan jam asli dan ID unik.
+
+const doorQueue = makeQueue('absensi-lp-pintu');
+const SNAP_KEY = 'lp-snapshot';
+const isNetwork = (err) => !navigator.onLine || /fetch|network|load failed|timeout|koneksi/i.test((err && err.message) || '');
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+async function sendScan(it) {
+  const { data, error } = await supabase.rpc('lp_scan_at', { p_qr: it.qr, p_mode: it.mode, p_photo: it.photo, p_at: it.at, p_client_id: it.cid });
+  if (error) { const e = new Error(error.message); e.network = isNetwork(error); throw e; }
+  return data;
+}
 
 let audioCtx;
 function beep(ok) {
@@ -127,8 +141,9 @@ const SCAN_TXT = {
   tidak_dikenal: ['QR tidak dikenal', 'text-error'], nonaktif: ['Karyawan nonaktif', 'text-error'],
 };
 
-function Recent({ tick }) {
-  const [list] = useData(['lp', 'recent', tick], () => rpc('lp_recent_scans', { p_limit: 8 }), { refetchInterval: 30_000 });
+function Recent({ tick, pending }) {
+  const [srv] = useData(['lp', 'recent', tick], () => rpc('lp_recent_scans', { p_limit: 8 }), { refetchInterval: 30_000 });
+  const list = srv ? [...(pending || []).slice().reverse(), ...srv].slice(0, 10) : null;
   return (
     <div class="min-h-0 flex-1 overflow-auto rounded-2xl bg-base-100 px-4 py-2 text-sm">
       <div class="py-1 text-xs font-bold tracking-wide text-base-content/60">SCAN TERAKHIR</div>
@@ -137,7 +152,7 @@ function Recent({ tick }) {
         return (
           <div class="flex justify-between gap-2 border-b border-base-200 py-1.5 last:border-0">
             <span class="truncate">{fmtTime(s.time)} · {s.name || '–'}</span>
-            <b class={`shrink-0 ${s.note ? 'text-error' : c}`}>{l}{s.note ? ' · ' + (/tanpa/i.test(s.note) ? 'tanpa izin' : /belum disetujui/.test(s.note) ? 'izin belum disetujui' : 'lewat batas') : ''}</b>
+            <b class={`shrink-0 ${s.note ? 'text-error' : c}`}>{l}{s.note ? ' · ' + (/tanpa/i.test(s.note) ? 'tanpa izin' : /belum disetujui/.test(s.note) ? 'izin belum disetujui' : 'lewat batas') : ''}{s.pending ? <span class="ml-1 font-normal text-base-content/50">· menunggu kirim</span> : null}</b>
           </div>
         );
       }) : <div class="py-3 text-base-content/50">Belum ada scan hari ini.</div>}
@@ -218,36 +233,100 @@ export default function LpDoor() {
   const fr = useMemo(() => (rows || []).filter((r) => !dept || r.department === dept), [rows, dept]);
   const fx = useMemo(() => (exits || []).filter((r) => !dept || r.department === dept), [exits, dept]);
 
+  // ---- data hari ini di tablet + antrian kirim ----
+  const stateRef = useRef(null);      // keadaan lokal (snapshot + scan yang belum terkirim)
+  const offsetRef = useRef(0);        // selisih jam tablet vs server (ms)
+  const pendingRef = useRef([]);      // salinan antrian di memori, berurutan
+  const [pending, setPending] = useState([]);
+  const [snapAt, setSnapAt] = useState(null);
+  const flushingRef = useRef(false);
+
+  const applySnap = (snap) => {
+    const st = buildState(snap);
+    for (const it of pendingRef.current) {           // scan yang belum terkirim tetap berlaku
+      const e = it.h && st.byHash[it.h];
+      if (e) decide(st, e, it.mode, Date.parse(it.at));
+    }
+    stateRef.current = st;
+  };
+  const loadSnap = async () => {
+    if (flushingRef.current) return; // tunggu antrian selesai agar scan tidak terhitung dua kali
+    try {
+      const t0 = Date.now();
+      const snap = await rpc('lp_snapshot');
+      offsetRef.current = Date.parse(snap.now) - Math.round((t0 + Date.now()) / 2);
+      try { localStorage.setItem(SNAP_KEY, JSON.stringify(snap)); } catch { /* penuh */ }
+      applySnap(snap); setSnapAt(Date.now()); setOnline(true);
+    } catch (e) { if (isNetwork(e)) setOnline(false); }
+  };
+  const syncPending = async () => {
+    const items = await doorQueue.all();
+    pendingRef.current = items;
+    setPending(items.map((it) => ({ time: it.at, kind: it.kind || it.mode, name: it.name, note: it.note, pending: true })));
+  };
+  const flushQueue = async () => {
+    flushingRef.current = true;
+    let r;
+    try { r = await doorQueue.flush(async (it) => { await sendScan(it); }); await syncPending(); } finally { flushingRef.current = false; }
+    if (r.sent) { setTick((x) => x + 1); qc.invalidateQueries({ queryKey: ['lp'] }); loadSnap(); }
+    if (!r.busy) setOnline(r.left === 0 || navigator.onLine);
+  };
+
   useEffect(() => {
-    const on = () => setOnline(true), off = () => setOnline(false);
+    try { const cached = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null'); if (cached && cached.today === p.today) applySnap(cached); } catch { /* abaikan */ }
+    syncPending().then(() => { loadSnap(); flushQueue(); });
+    const h1 = setInterval(loadSnap, 30_000), h2 = setInterval(flushQueue, 8_000);
+    const on = () => { setOnline(true); flushQueue(); loadSnap(); }, off = () => setOnline(false);
     addEventListener('online', on); addEventListener('offline', off);
     let lock;
     const wake = () => navigator.wakeLock && navigator.wakeLock.request('screen').then((l) => { lock = l; }).catch(() => {});
     wake(); document.addEventListener('visibilitychange', wake);
-    return () => { removeEventListener('online', on); removeEventListener('offline', off); document.removeEventListener('visibilitychange', wake); lock && lock.release(); };
+    return () => { clearInterval(h1); clearInterval(h2); removeEventListener('online', on); removeEventListener('offline', off); document.removeEventListener('visibilitychange', wake); lock && lock.release(); };
   }, []);
+
+  const show = (r, photo) => {
+    const [tone] = verdictOf(r);
+    beep(tone === 'ok' || tone === 'muted');
+    navigator.vibrate && navigator.vibrate(tone === 'bad' ? [80, 60, 80] : 60);
+    setResult({ ...r, photo });
+  };
 
   const onScan = async (text, video) => {
     const now = Date.now(), m = modeRef.current;
-    if (busy.current || (text === last.current.text && m === last.current.mode && now - last.current.t < 6000)) return;
+    if (busy.current || (text === last.current.text && m === last.current.mode && now - last.current.t < 3000)) return;
     last.current = { text, t: now, mode: m };
     busy.current = true;
-    const photo = snapshot(video);
     try {
-      const r = await rpc('lp_scan', { p_qr: text, p_mode: m, p_photo: photo });
-      const [tone] = verdictOf(r);
-      beep(tone === 'ok' || tone === 'muted');
-      navigator.vibrate && navigator.vibrate(tone === 'bad' ? [80, 60, 80] : 60);
-      setResult({ ...r, photo });
-      setOnline(true);
-      setTick((x) => x + 1);
-      qc.invalidateQueries({ queryKey: ['lp'] });
-    } catch (e) {
+      const at = new Date(now + offsetRef.current).toISOString();
+      const photo = snapshot(video);
+      const st = stateRef.current;
+      let h = null;
+      try { h = crypto.subtle ? await sha256(text) : null; } catch { h = null; }
+      const e = st && h ? st.byHash[h] : null;
+      if (e) {
+        // keputusan instan dari data di tablet, kirim di latar belakang
+        const r = decide(st, e, m, Date.parse(at));
+        show(r, photo);
+        if (r.status !== 'duplikat') {
+          const note = r.verdict === 'tanpa_izin' ? 'tanpa izin' : r.verdict === 'menunggu_approval' ? 'izin belum disetujui' : r.verdict === 'lewat_batas' ? 'lewat batas' : null;
+          await doorQueue.push({ cid: uuid(), qr: text, h, mode: m, at, photo, name: e.name, kind: r.kind, note });
+          await syncPending();
+          flushQueue();
+        }
+      } else if (navigator.onLine) {
+        // belum ada di data tablet (mis. karyawan baru): tanya server langsung
+        const r = await sendScan({ cid: uuid(), qr: text, mode: m, photo, at });
+        show(r, photo); setTick((x) => x + 1); qc.invalidateQueries({ queryKey: ['lp'] }); loadSnap();
+      } else {
+        await doorQueue.push({ cid: uuid(), qr: text, h, mode: m, at, photo, name: '(tidak dikenal)', kind: 'tidak_dikenal' });
+        await syncPending();
+        show({ status: 'tidak_dikenal' }, photo);
+      }
+    } catch (err2) {
       beep(false);
-      setResult({ status: 'error', message: /Failed to fetch|Tidak ada koneksi/i.test(e.message) ? 'Tidak ada koneksi internet. Scan belum tercatat, ulangi setelah online.' : e.message });
-      if (!navigator.onLine) setOnline(false);
+      setResult({ status: 'error', message: isNetwork(err2) ? 'Koneksi terputus. Coba scan ulang.' : err2.message });
     }
-    setTimeout(() => { busy.current = false; }, 800);
+    setTimeout(() => { busy.current = false; }, 400);
   };
 
   return (
@@ -257,7 +336,8 @@ export default function LpDoor() {
           <span class="rounded-lg bg-white px-2.5 py-1 text-lg font-black text-primary">MITRA<span class="text-error">10</span></span>
           <div class="leading-tight"><div class="text-[11px] tracking-[0.15em] opacity-85">PINTU KARYAWAN · PASAR BARU</div><b class="text-base">LP-PK · Scan &amp; Rekap</b></div>
           <div class="ml-auto"><Clock /></div>
-          <span class={`badge badge-sm font-bold ${online ? 'badge-success' : 'badge-error'}`}>{online ? <Wifi size={12} /> : <WifiOff size={12} />} {online ? 'Online' : 'Offline'}</span>
+          {pending.length > 0 && <span class="badge badge-sm badge-warning font-bold" title="Scan tersimpan di tablet, dikirim otomatis"><CloudUpload size={12} /> {pending.length} scan menunggu dikirim</span>}
+          <span class={`badge badge-sm font-bold ${online ? 'badge-success' : 'badge-error'}`} title={snapAt ? `Data tablet diperbarui ${fmtTime(new Date(snapAt))}` : 'Memuat data tablet…'}>{online ? <Wifi size={12} /> : <WifiOff size={12} />} {online ? 'Online' : 'Offline'}</span>
           <a href="#/menu" class="btn btn-ghost btn-sm btn-square text-primary-content" aria-label="Menu"><IMenu size={20} /></a>
         </div>
         <div class="h-1.5" style="background: linear-gradient(90deg,#e2231a 0 33%,#ffcc00 33% 66%,#fff 66%)" />
@@ -265,7 +345,7 @@ export default function LpDoor() {
       <main class="grid min-h-0 flex-1 gap-4 overflow-auto p-4 md:grid-cols-[minmax(340px,500px)_1fr] md:overflow-hidden">
         <section class="flex min-h-0 flex-col gap-3">
           <div class="relative">
-            <Scanner camera="user" onScan={onScan} hint="Arahkan QR karyawan ke kamera" height={210} />
+            <Scanner camera="user" onScan={onScan} hint="Arahkan QR karyawan ke kamera" height={210} fps={15} />
             <span class="pointer-events-none absolute left-3 top-3 z-10 rounded-md bg-primary px-2 py-1 text-xs font-bold text-primary-content">Mode: {MODE_LABEL[mode]}</span>
           </div>
           <div>
@@ -281,7 +361,7 @@ export default function LpDoor() {
             </div>
           </div>
           <ResultCard r={result} />
-          <Recent tick={tick} />
+          <Recent tick={tick} pending={pending} />
         </section>
         <section class="flex min-h-0 min-w-0 flex-col gap-3">
           <div class="flex flex-wrap items-center gap-2">
