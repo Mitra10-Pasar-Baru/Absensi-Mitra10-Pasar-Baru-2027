@@ -35,10 +35,12 @@ export default function Requests() {
   );
 }
 
-export function RequestForm() {
+export function RequestForm({ query = {} }) {
   const { profile: p, shifts } = useApp();
-  const tomorrow = addDays(p.today, 1);
-  const [f, setF] = useState({ type: 'tukar_jadwal', from: tomorrow, to: tomorrow, shift: '', cin: '', cout: '', reason: '' });
+  // ?type=... dari menu Sales Center (mis. Dinas Luar, Pemakaian HP) langsung memilih jenisnya
+  const t0 = REQ_LABEL[query.type] ? query.type : 'tukar_jadwal';
+  const tomorrow = TIME_REQ[t0] ? p.today : addDays(p.today, 1);
+  const [f, setF] = useState({ type: t0, from: tomorrow, to: tomorrow, shift: '', cin: '', cout: '', reason: '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
