@@ -3,12 +3,12 @@ import { Save, Send, Copy, Eraser, Clock } from 'lucide-preact';
 import { useApp } from '../../app.jsx';
 import { supabase, rpc, select } from '../../lib/supabase.js';
 import { refresh } from '../../lib/query.js';
-import { fmtMonth, fmtDateTime, daysOfMonth, monthStart, addMonths } from '../../lib/fmt.js';
+import { fmtMonth, fmtDateTime, daysOfMonth, monthStart, addMonths, bagian } from '../../lib/fmt.js';
 import { Bar, MonthPicker, Spinner, ErrorBox, Badge, Shift, useData, toast, Page, Sheet } from '../../components/ui.jsx';
 import ScheduleGrid from '../../components/ScheduleGrid.jsx';
 
 // Sales dipecah per zona (ZONA 1–5, PROJECT); bagian lain tetap per bagian.
-const groupOf = (e) => (e.department === 'Sales' ? `Sales · ${e.zone || 'tanpa zona'}` : e.department);
+const groupOf = (e) => bagian(e.department, e.zone);
 const TL = '__tl';
 
 export default function ScheduleEditor() {

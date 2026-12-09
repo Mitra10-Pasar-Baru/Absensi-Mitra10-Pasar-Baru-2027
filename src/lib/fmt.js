@@ -84,3 +84,6 @@ export function teamOf(emps, me) {
   }
   return emps.filter((e) => ids.has(e.id));
 }
+
+// Sama dengan fungsi bagian() di database (0013): Sales dipecah per zona.
+export const bagian = (dept, zone) => (dept === 'Sales' ? `Sales · ${(zone || '').trim() || 'tanpa zona'}` : dept);

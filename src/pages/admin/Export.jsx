@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, FileSpreadsheet, FileCheck2, Share2, Downloa
 import { useApp } from '../../app.jsx';
 import { supabase, rpc, select } from '../../lib/supabase.js';
 import { refresh } from '../../lib/query.js';
-import { fmtDate, fmtDateTime, addDays } from '../../lib/fmt.js';
+import { fmtDate, fmtDateTime, addDays, bagian } from '../../lib/fmt.js';
 import { Bar, Card, Spinner, ErrorBox, useData, Page } from '../../components/ui.jsx';
 import { buildAbsensiXlsx, loadExcelJS } from '../../lib/excelExport.js';
 
@@ -55,14 +55,14 @@ export default function Export() {
   const [err, setErr] = useState(null);
   const [done, setDone] = useState(null);
 
-  const [emps] = useData(['export', 'emps'], () => select(supabase.from('employees').select('id,nik,name,department,active').eq('lp_pintu', false).order('name')));
+  const [emps] = useData(['export', 'emps'], () => select(supabase.from('employees').select('id,nik,name,department,zone,active').eq('lp_pintu', false).order('name')));
   const [hist, hErr, hReload] = useData(['export', 'history'], () => rpc('hr_export_history', { p_limit: 20 }));
-  const allDepts = useMemo(() => [...new Set((emps || []).map((e) => e.department).filter(Boolean))].sort(), [emps]);
+  const allDepts = useMemo(() => [...new Set((emps || []).map((e) => bagian(e.department, e.zone)).filter(Boolean))].sort(), [emps]);
   const [from, to] = range(jenis, s);
   const nDays = dayDiff(from, to) + 1;
   const tooLong = nDays > 367;
   const bad = !from || !to || to < from;
-  const nEmp = emp ? 1 : (emps || []).filter((e) => e.active && (!depts.length || depts.includes(e.department))).length;
+  const nEmp = emp ? 1 : (emps || []).filter((e) => e.active && (!depts.length || depts.includes(bagian(e.department, e.zone)))).length;
   const [prev] = useData(['export', 'preview', from, to, depts.join(','), emp && emp.id],
     () => rpc('hr_export_preview', { p_from: from, p_to: to, p_depts: depts.length ? depts : null, p_emp: emp ? emp.id : null }),
     { enabled: !bad && !tooLong, staleTime: 60_000 });
@@ -154,7 +154,7 @@ export default function Export() {
         ) : (<>
           <label class="input w-full"><Search size={16} class="opacity-50" /><input type="search" placeholder="Cari nama / NIK, kosongkan untuk semua" value={q} onInput={(e) => setQ(e.target.value)} /></label>
           {found.length > 0 && <ul class="menu mt-1 w-full rounded-box border border-base-300 bg-base-100 p-1">
-            {found.map((e) => <li><button type="button" onClick={() => { setEmp(e); setQ(''); }}><b>{e.name}</b><span class="text-xs text-base-content/60">{e.nik} · {e.department || '–'}</span></button></li>)}
+            {found.map((e) => <li><button type="button" onClick={() => { setEmp(e); setQ(''); }}><b>{e.name}</b><span class="text-xs text-base-content/60">{e.nik} · {bagian(e.department, e.zone) || '–'}</span></button></li>)}
           </ul>}
         </>)}
       </div>
