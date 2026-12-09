@@ -86,4 +86,4 @@ export function teamOf(emps, me) {
 }
 
 // Sama dengan fungsi bagian() di database (0013): Sales dipecah per zona.
-export const bagian = (dept, zone) => (dept === 'Sales' ? `Sales · ${(zone || '').trim() || 'tanpa zona'}` : dept);
+export const bagian = (dept, zone) => (dept === 'Sales' ? `Sales · ${(zone || '').trim() || 'MOBILE'}` : dept);
