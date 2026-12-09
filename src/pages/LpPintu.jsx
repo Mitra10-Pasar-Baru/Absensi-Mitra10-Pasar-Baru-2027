@@ -173,11 +173,12 @@ export function Izin({ type, date, dept, q, today }) {
   </>);
 }
 
+// Tiap menu punya warna sendiri: tidak aktif = latar muda + ikon berwarna; aktif = gradasi penuh, teks putih.
 const TABS = [
-  ['absen', 'Absensi', ClipboardCheck],
-  ['jadwal', 'Kesesuaian jadwal', CalendarCheck],
-  ['hp', 'Izin HP', Smartphone],
-  ['luar', 'Dinas luar', DoorOpen],
+  ['absen', 'Absensi', ClipboardCheck, 'bg-blue-50 text-blue-700 border-blue-200', 'bg-gradient-to-br from-blue-600 to-blue-800 shadow-blue-700/40'],
+  ['jadwal', 'Kesesuaian jadwal', CalendarCheck, 'bg-emerald-50 text-emerald-700 border-emerald-200', 'bg-gradient-to-br from-emerald-500 to-emerald-700 shadow-emerald-700/40'],
+  ['hp', 'Izin HP', Smartphone, 'bg-violet-50 text-violet-700 border-violet-200', 'bg-gradient-to-br from-violet-500 to-violet-700 shadow-violet-700/40'],
+  ['luar', 'Dinas luar', DoorOpen, 'bg-orange-50 text-orange-700 border-orange-200', 'bg-gradient-to-br from-orange-500 to-orange-700 shadow-orange-700/40'],
 ];
 
 export default function LpPintu({ query = {} }) {
@@ -209,9 +210,11 @@ export default function LpPintu({ query = {} }) {
         <p class="my-1 text-sm text-base-content/60">{fmtDateLong(date)}{live ? ' · diperbarui otomatis tiap menit' : ''}</p>
         <label class="input input-sm mb-3 w-full"><Search size={16} class="opacity-50" />
           <input type="search" placeholder="Cari nama / NIK / bagian" value={q} onInput={(e) => setQ(e.target.value)} /></label>
-        <div role="tablist" class="tabs tabs-box mb-3 grid grid-cols-4">
-          {TABS.map(([k, l, I]) => (
-            <button role="tab" class={`tab h-auto flex-col gap-0.5 px-1 py-1.5 text-xs ${tab === k ? 'tab-active' : ''}`} onClick={() => setTab(k)}>
+        <div role="tablist" class="mb-3 grid grid-cols-4 gap-2">
+          {TABS.map(([k, l, I, off, on]) => (
+            <button role="tab" aria-selected={tab === k}
+              class={`flex flex-col items-center justify-center gap-0.5 rounded-xl border px-1 py-2 text-xs transition ${tab === k ? `${on} scale-[1.03] border-transparent font-bold text-white shadow-md` : `${off} opacity-80 hover:opacity-100`}`}
+              onClick={() => setTab(k)}>
               <I size={18} /><span class="leading-tight">{l}</span>
             </button>
           ))}
