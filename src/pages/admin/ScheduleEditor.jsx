@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { Save, Send, Copy, Eraser } from 'lucide-preact';
+import { Save, Send, Copy, Eraser, Clock } from 'lucide-preact';
 import { useApp } from '../../app.jsx';
 import { supabase, rpc, select } from '../../lib/supabase.js';
 import { refresh } from '../../lib/query.js';
@@ -19,6 +19,10 @@ export default function ScheduleEditor() {
   const [dirty, setDirty] = useState({});
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState(null); // { text, ok, label }
+  const [ot, setOt] = useState(null); // { start, end } saat mengubah jam Lembur
+  const canOT = ['team_leader', 'store_manager', 'hr', 'manager'].includes(p.role);
+  const lb = shifts.LB;
+  const hm = (t) => (t ? t.slice(0, 5).replace(':', '.') : '–');
   const days = daysOfMonth(month);
 
   const [data, err, reload] = useData(['schedule', 'editor', month], async () => {
@@ -101,6 +105,13 @@ export default function ScheduleEditor() {
     });
   };
 
+  const saveOT = async () => {
+    setBusy(true);
+    try { await rpc('set_overtime_shift', { p_start: ot.start, p_end: ot.end }); refresh('profile'); setOt(null); toast('Jam shift Lembur disimpan'); }
+    catch (e) { toast(e.message, 'bad'); }
+    setBusy(false);
+  };
+
   return (
     <>
       <Bar title="Susun jadwal" backTo="/menu" />
@@ -129,6 +140,13 @@ export default function ScheduleEditor() {
           ))}
           <button class={`btn btn-xs rounded-full ${brush === '' ? 'btn-primary btn-outline' : 'btn-ghost border-base-300'}`} onClick={() => setBrush('')} role="radio" aria-checked={brush === ''}><Eraser size={14} /> Hapus</button>
         </div>
+        {lb && (
+          <div class="mb-3 flex flex-wrap items-center gap-2 text-sm">
+            <Clock size={16} class="text-orange-700" />
+            <span>Jam shift <Shift code="LB" shifts={shifts} /> {lb.name}: <b>{hm(lb.start_time)}–{hm(lb.end_time)}</b></span>
+            {canOT && <button class="btn btn-link btn-xs" onClick={() => setOt({ start: (lb.start_time || '').slice(0, 5), end: (lb.end_time || '').slice(0, 5) })}>Ubah jam lembur</button>}
+          </div>
+        )}
         <ScheduleGrid employees={emps} days={days} cells={cells} shifts={shifts} onCell={paint} today={p.today} dirty={dirty} />
         <details class="collapse collapse-arrow mt-2 border border-base-300 bg-base-100 text-sm">
           <summary class="collapse-title min-h-0 py-2">Isi cepat satu baris</summary>
@@ -137,6 +155,19 @@ export default function ScheduleEditor() {
           </div>
         </details>
         <p class="mt-2 text-xs text-base-content/50">Sel bergaris = belum disimpan. Jadwal draf hanya terlihat oleh Manager, HR, Store Manager, dan Team Leader untuk timnya. Setelah terbit, perubahan oleh karyawan harus lewat pengajuan dan approval atasan.</p>
+        {ot && (
+          <Sheet title="Jam shift Lembur" onClose={() => setOt(null)}>
+            <p class="text-sm text-base-content/70">Berlaku untuk semua karyawan yang dijadwalkan LB, langsung berlaku dan tercatat di audit log. Absen yang sudah tercatat tidak berubah.</p>
+            <div class="mt-3 grid grid-cols-2 gap-3">
+              <label class="text-sm">Mulai<input type="time" class="input input-sm mt-1 w-full" value={ot.start} onInput={(e) => setOt({ ...ot, start: e.target.value })} /></label>
+              <label class="text-sm">Selesai<input type="time" class="input input-sm mt-1 w-full" value={ot.end} onInput={(e) => setOt({ ...ot, end: e.target.value })} /></label>
+            </div>
+            <div class="modal-action">
+              <button class="btn" onClick={() => setOt(null)}>Batal</button>
+              <button class="btn btn-primary" onClick={saveOT} disabled={busy || !ot.start || !ot.end}>Simpan</button>
+            </div>
+          </Sheet>
+        )}
         {ask && (
           <Sheet title="Konfirmasi" onClose={() => setAsk(null)}>
             <p>{ask.text}</p>

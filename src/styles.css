@@ -36,7 +36,7 @@
   --noise: 0;
 }
 
-/* Warna kode shift (P/S/M/L/C/SK/I) */
+/* Warna kode shift (P/S/M/L/C/SK/I/LB) */
 @layer components {
   .shift { @apply inline-flex min-w-7 items-center justify-center rounded-md px-1 py-0.5 text-[11px] font-bold; }
   .shift-blue { @apply bg-primary/15 text-primary; }
@@ -46,6 +46,7 @@
   .shift-green { @apply bg-success/15 text-success; }
   .shift-red { @apply bg-error/15 text-error; }
   .shift-teal { @apply bg-accent/15 text-accent; }
+  .shift-orange { @apply bg-orange-500/15 text-orange-700; }
   .shift-none { @apply text-base-content/30; }
 }
 

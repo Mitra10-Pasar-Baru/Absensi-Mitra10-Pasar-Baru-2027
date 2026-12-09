@@ -91,7 +91,7 @@ const NotConfigured = () => (
   </Centered>
 );
 
-const SHIFT_ORDER = ['P', 'S', 'M', 'L', 'C', 'SK', 'I'];
+const SHIFT_ORDER = ['P', 'S', 'M', 'LB', 'L', 'C', 'SK', 'I'];
 
 export default function App() {
   const route = useRoute();
