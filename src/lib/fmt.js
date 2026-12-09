@@ -31,6 +31,12 @@ export const ROLE_LEVEL = { store_manager: 5, manager: 4, hr: 3, team_leader: 2,
 
 export const REQ_LABEL = {
   tukar_jadwal: 'Tukar jadwal', cuti: 'Cuti', sakit: 'Sakit', izin: 'Izin', koreksi_absen: 'Koreksi absen', lembur: 'Lembur',
+  pakai_hp: 'Izin pakai HP', dinas_luar: 'Dinas luar (keluar area kerja)',
+};
+// Pengajuan satu tanggal dengan jam mulai–selesai (disimpan di corr_in / corr_out).
+export const TIME_REQ = {
+  pakai_hp: ['Jam mulai pakai HP', 'Jam selesai'],
+  dinas_luar: ['Jam keluar', 'Jam kembali'],
 };
 export const STATUS = {
   pending: ['Menunggu', 'badge-warning'], approved: ['Disetujui', 'badge-success'], rejected: ['Ditolak', 'badge-error'], cancelled: ['Dibatalkan', 'badge-neutral'],
@@ -43,6 +49,8 @@ export function reqSummary(r) {
     return `${range}: ${cur ? cur + ' → ' : 'menjadi '}${r.new_shift_name || r.new_shift}`;
   }
   if (r.type === 'koreksi_absen') return `${range}: masuk ${hhmm(r.corr_in) || '–'}, pulang ${hhmm(r.corr_out) || '–'}`;
+  if (r.type === 'pakai_hp') return `${range}, ${hhmm(r.corr_in)}–${hhmm(r.corr_out)}`;
+  if (r.type === 'dinas_luar') return `${range}: keluar ${hhmm(r.corr_in)}, kembali ${hhmm(r.corr_out)}`;
   return range;
 }
 

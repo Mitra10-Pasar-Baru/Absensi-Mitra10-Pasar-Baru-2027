@@ -9,7 +9,7 @@ export default function Team() {
   const [date, setDate] = useState(p.today);
   const [data, err, reload] = useData(['team', date], async () => {
     const [emps, sch, att] = await Promise.all([
-      select(supabase.from('employees').select('id,name,department,role,supervisor_id').eq('active', true).order('department').order('name')),
+      select(supabase.from('employees').select('id,name,department,role,supervisor_id').eq('active', true).eq('lp_pintu', false).order('department').order('name')),
       select(supabase.from('schedules').select('employee_id,shift_code').eq('work_date', date)),
       select(supabase.from('attendance').select('*').eq('work_date', date)),
     ]);

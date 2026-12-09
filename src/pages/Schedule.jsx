@@ -25,7 +25,7 @@ export default function Schedule() {
         ? select(supabase.from('attendance').select('*').eq('employee_id', p.id).gte('work_date', month).lte('work_date', end))
         : Promise.resolve([]),
       view === 'tim'
-        ? select(supabase.from('employees').select('id,name,department,role,supervisor_id').eq('active', true).order('department').order('name'))
+        ? select(supabase.from('employees').select('id,name,department,role,supervisor_id').eq('active', true).eq('lp_pintu', false).order('department').order('name'))
         : Promise.resolve([]),
     ]);
     const cells = {}, mine = {};

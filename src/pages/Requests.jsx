@@ -4,7 +4,7 @@ import { useApp } from '../app.jsx';
 import { rpc } from '../lib/supabase.js';
 import { go } from '../lib/router.js';
 import { refresh } from '../lib/query.js';
-import { REQ_LABEL, reqSummary, fmtDateTime, fmtDate, addDays, hhmm } from '../lib/fmt.js';
+import { REQ_LABEL, TIME_REQ, reqSummary, fmtDateTime, fmtDate, addDays, hhmm } from '../lib/fmt.js';
 import { Bar, Card, StatusBadge, Spinner, ErrorBox, Empty, useData, toast, Row, Page, Field } from '../components/ui.jsx';
 import QR from '../components/QR.jsx';
 
@@ -29,7 +29,7 @@ export default function Requests() {
             )) : <Empty>Belum ada pengajuan.</Empty>}
           </Card>
         )}
-        <p class="text-sm text-base-content/60">Perubahan jadwal bulan berjalan, cuti, sakit, izin, koreksi absen, dan lembur diajukan di sini lalu disetujui atasan langsung Anda dengan memindai QR pengajuan di HP Anda. Bila Team Leader berhalangan, Team Leader lain bisa mewakili, lalu tetap perlu persetujuan Manager. Pengajuan Manager dan HR langsung berlaku tanpa approval.</p>
+        <p class="text-sm text-base-content/60">Perubahan jadwal bulan berjalan, cuti, sakit, izin, koreksi absen, lembur, izin pakai HP, dan dinas luar diajukan di sini lalu disetujui atasan langsung Anda dengan memindai QR pengajuan di HP Anda. Bila Team Leader berhalangan, Team Leader lain bisa mewakili, lalu tetap perlu persetujuan Manager. Pengajuan Manager dan HR langsung berlaku tanpa approval.</p>
       </Page>
     </>
   );
@@ -43,12 +43,13 @@ export function RequestForm() {
   const [err, setErr] = useState(null);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const auto = !NEEDS_APPROVAL.includes(p.role);
-  const single = f.type === 'koreksi_absen' || f.type === 'lembur';
+  const timed = TIME_REQ[f.type];
+  const single = f.type === 'koreksi_absen' || f.type === 'lembur' || !!timed;
   const workShifts = Object.values(shifts).filter((s) => s.is_work || s.code === 'L');
 
   const changeType = (e) => {
     const type = e.target.value;
-    const d = type === 'koreksi_absen' || type === 'sakit' ? p.today : tomorrow;
+    const d = type === 'koreksi_absen' || type === 'sakit' || TIME_REQ[type] ? p.today : tomorrow;
     setF({ ...f, type, from: d, to: d });
   };
 
@@ -58,8 +59,8 @@ export function RequestForm() {
       const id = await rpc('submit_request', {
         p_type: f.type, p_from: f.from, p_to: single ? f.from : f.to || f.from, p_reason: f.reason,
         p_new_shift: f.type === 'tukar_jadwal' ? f.shift || null : null,
-        p_in: f.type === 'koreksi_absen' && f.cin ? f.cin : null,
-        p_out: f.type === 'koreksi_absen' && f.cout ? f.cout : null,
+        p_in: (f.type === 'koreksi_absen' || timed) && f.cin ? f.cin : null,
+        p_out: (f.type === 'koreksi_absen' || timed) && f.cout ? f.cout : null,
       });
       refresh('requests', 'home', 'schedule', 'profile');
       if (auto) { toast('Pengajuan langsung berlaku.'); go(`/pengajuan/${id}`); return; }
@@ -101,6 +102,15 @@ export function RequestForm() {
             <Field label="Jam pulang sebenarnya" id="rout"><input id="rout" type="time" class="input w-full" value={f.cout} onInput={set('cout')} /></Field>
           </div>
         )}
+        {timed && (<>
+          <div class="grid grid-cols-2 gap-3">
+            <Field label={timed[0]} id="tin"><input id="tin" type="time" class="input w-full" value={f.cin} onInput={set('cin')} required /></Field>
+            <Field label={timed[1]} id="tout"><input id="tout" type="time" class="input w-full" value={f.cout} min={f.cin} onInput={set('cout')} required /></Field>
+          </div>
+          <p class="text-sm text-base-content/60">{f.type === 'pakai_hp'
+            ? 'Izin memakai HP saat jam kerja. Petugas LP di pintu karyawan bisa melihat izin yang sudah disetujui.'
+            : 'Izin keluar area kerja lalu kembali di hari yang sama. Tunjukkan nama Anda ke petugas LP di pintu; izin harus sudah disetujui atasan.'}</p>
+        </>)}
         {f.type === 'cuti' && <p class="text-sm text-base-content/60">Sisa cuti Anda: {p.leave_quota - p.leave_used} hari.</p>}
         <Field label="Alasan" id="rwhy">
           <textarea id="rwhy" class="textarea w-full" rows={3} value={f.reason} onInput={set('reason')} required placeholder="Contoh: ada keperluan keluarga pagi hari" />

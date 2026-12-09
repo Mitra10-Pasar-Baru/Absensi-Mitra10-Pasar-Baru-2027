@@ -2,7 +2,7 @@ import { createContext } from 'preact';
 import { lazy, Suspense } from 'preact/compat';
 import { useContext, useEffect, useState } from 'preact/hooks';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Home as IHome, CalendarDays, FilePen, CheckCheck, Menu as IMenu } from 'lucide-preact';
+import { Home as IHome, CalendarDays, FilePen, CheckCheck, Menu as IMenu, ShieldCheck } from 'lucide-preact';
 import { configured, supabase, rpc, select } from './lib/supabase.js';
 import { useRoute, match, go } from './lib/router.js';
 import { Toaster, Spinner } from './components/ui.jsx';
@@ -18,6 +18,7 @@ const ApprovalScan = lazy(() => import('./pages/Approvals.jsx').then((m) => ({ d
 const ApprovalDetail = lazy(() => import('./pages/Approvals.jsx').then((m) => ({ default: m.ApprovalDetail })));
 import Team from './pages/Team.jsx';
 const Report = lazy(() => import('./pages/Report.jsx'));
+const LpPintu = lazy(() => import('./pages/LpPintu.jsx'));
 import Menu from './pages/Menu.jsx';
 const Employees = lazy(() => import('./pages/admin/Employees.jsx'));
 const EmployeeEdit = lazy(() => import('./pages/admin/Employees.jsx').then((m) => ({ default: m.EmployeeEdit })));
@@ -44,6 +45,7 @@ const ROUTES = [
   ['/approval/:id', ApprovalDetail, lead],
   ['/tim', Team, lead],
   ['/rekap', Report, lead],
+  ['/lp', LpPintu, (p) => p.can_lp_report],
   ['/menu', Menu],
   ['/admin/karyawan', Employees, (p) => p.is_admin],
   ['/admin/karyawan/:id', EmployeeEdit, (p) => p.is_admin],
@@ -55,8 +57,9 @@ const ROUTES = [
 ];
 
 function Tabs({ path, profile, pending }) {
-  const tabs = [['/', 'Beranda', IHome], ['/jadwal', 'Jadwal', CalendarDays], ['/pengajuan', 'Pengajuan', FilePen]];
-  if (lead(profile)) tabs.push(['/approval', 'Approval', CheckCheck]);
+  const tabs = profile.lp_pintu ? [['/lp', 'Rekap LP', ShieldCheck]]
+    : [['/', 'Beranda', IHome], ['/jadwal', 'Jadwal', CalendarDays], ['/pengajuan', 'Pengajuan', FilePen]];
+  if (!profile.lp_pintu && lead(profile)) tabs.push(['/approval', 'Approval', CheckCheck]);
   tabs.push(['/menu', 'Menu', IMenu]);
   const active = (t) => (t === '/' ? path === '/' : path === t || path.startsWith(t + '/'));
   return (
@@ -127,14 +130,16 @@ export default function App() {
       </Centered>
     );
   }
-  if (route.path === '/aktivasi' || route.path === '/login') { go('/'); return null; }
+  if (route.path === '/aktivasi' || route.path === '/login') { go(profile.lp_pintu ? '/lp' : '/'); return null; }
+  // Akun LP Pintu (akun bersama di HP pintu) hanya membuka rekap LP dan menu.
+  if (profile.lp_pintu && route.path !== '/lp' && route.path !== '/menu') { go('/lp'); return null; }
 
   let Page = null, params = {};
   for (const [pat, C, allow] of ROUTES) {
     const m = match(pat, route.path);
     if (m) { if (!allow || allow(profile)) { Page = C; params = m; } break; }
   }
-  const wide = route.path.startsWith('/admin') || route.path === '/rekap' || route.path === '/tim';
+  const wide = route.path.startsWith('/admin') || route.path === '/rekap' || route.path === '/tim' || route.path === '/lp';
   const pending = appr.data ? appr.data.length : 0;
   const ctx = {
     profile, shifts: prof.data.shifts, pending,
