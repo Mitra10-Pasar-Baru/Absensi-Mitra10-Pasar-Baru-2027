@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useQueryClient } from '@tanstack/react-query';
-import { Clock3, Coffee, DoorOpen, Menu as IMenu, Wifi, WifiOff, ClipboardCheck, CalendarCheck, Smartphone, CloudUpload } from 'lucide-preact';
+import { Clock3, Coffee, DoorOpen, Menu as IMenu, Wifi, WifiOff, ClipboardCheck, CalendarCheck, Smartphone, CloudUpload, Moon, Leaf } from 'lucide-preact';
 import { useApp } from '../app.jsx';
 import { supabase, rpc } from '../lib/supabase.js';
 import { makeQueue } from '../lib/queue.js';
@@ -214,10 +214,28 @@ function AbsensiTab({ rows, exits, q }) {
 
 const TABS = [['absen', 'Absensi', ClipboardCheck], ['jadwal', 'Kesesuaian jadwal', CalendarCheck], ['hp', 'Izin HP', Smartphone], ['luar', 'Dinas luar', DoorOpen]];
 
+// Hemat daya tablet: 30 dtk tanpa scan -> baca kamera 4x/dtk (normal 15x);
+// 5 menit tanpa scan/sentuhan -> kamera mati, layar meredup, ketuk untuk scan lagi.
+// Kamera juga mati saat layar terkunci / aplikasi lain dibuka.
+const ECO_MS = 30_000, SLEEP_MS = 5 * 60_000;
+
 export default function LpDoor() {
   const { profile: p, shifts } = useApp();
   const qc = useQueryClient();
   const [mode, setMode] = useState('absen');
+  const activeAt = useRef(Date.now());
+  const [power, setPower] = useState('aktif'); // aktif | hemat | tidur
+  const [visible, setVisible] = useState(document.visibilityState !== 'hidden');
+  const wakeUp = () => { activeAt.current = Date.now(); setPower('aktif'); };
+  useEffect(() => {
+    const h = setInterval(() => {
+      const idle = Date.now() - activeAt.current;
+      setPower(idle >= SLEEP_MS ? 'tidur' : idle >= ECO_MS ? 'hemat' : 'aktif');
+    }, 2000);
+    const vis = () => { const v = document.visibilityState !== 'hidden'; setVisible(v); if (v) wakeUp(); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { clearInterval(h); document.removeEventListener('visibilitychange', vis); };
+  }, []);
   const [result, setResult] = useState(null);
   const [tab, setTab] = useState('absen');
   const [dept, setDept] = useState('');
@@ -293,6 +311,7 @@ export default function LpDoor() {
 
   const onScan = async (text, video) => {
     const now = Date.now(), m = modeRef.current;
+    activeAt.current = now; setPower('aktif');
     if (busy.current || (text === last.current.text && m === last.current.mode && now - last.current.t < 3000)) return;
     last.current = { text, t: now, mode: m };
     busy.current = true;
@@ -330,7 +349,15 @@ export default function LpDoor() {
   };
 
   return (
-    <div class="flex h-[100dvh] flex-col bg-base-200">
+    <div class="flex h-[100dvh] flex-col bg-base-200" onPointerDown={wakeUp}>
+      {power === 'tidur' && (
+        <button type="button" class="fixed inset-0 z-50 flex cursor-pointer flex-col items-center justify-center gap-4 bg-black/85 text-white" onPointerDown={(e) => e.stopPropagation()} onClick={wakeUp}>
+          <Moon size={56} class="text-warning" />
+          <b class="text-4xl">Ketuk layar untuk scan</b>
+          <span class="text-lg opacity-80">Kamera istirahat untuk menghemat baterai</span>
+          <div class="mt-4 opacity-90"><Clock /></div>
+        </button>
+      )}
       <header class="noprint shrink-0">
         <div class="flex h-16 items-center gap-4 bg-primary px-5 text-primary-content">
           <span class="rounded-lg bg-white px-2.5 py-1 text-lg font-black text-primary">MITRA<span class="text-error">10</span></span>
@@ -345,7 +372,10 @@ export default function LpDoor() {
       <main class="grid min-h-0 flex-1 gap-4 overflow-auto p-4 md:grid-cols-[minmax(340px,500px)_1fr] md:overflow-hidden">
         <section class="flex min-h-0 flex-col gap-3">
           <div class="relative">
-            <Scanner camera="user" onScan={onScan} hint="Arahkan QR karyawan ke kamera" height={210} fps={15} />
+            {visible && power !== 'tidur'
+              ? <Scanner camera="user" onScan={onScan} hint="Arahkan QR karyawan ke kamera" height={210} fps={power === 'hemat' ? 4 : 15} />
+              : <div class="flex h-[210px] flex-col items-center justify-center gap-2 rounded-box bg-neutral text-neutral-content"><Moon size={28} /><b>Kamera istirahat</b><span class="text-sm opacity-80">Ketuk layar untuk scan</span></div>}
+            {power === 'hemat' && <span class="pointer-events-none absolute right-3 top-3 z-10 inline-flex items-center gap-1 rounded-md bg-success px-2 py-1 text-xs font-bold text-success-content"><Leaf size={12} /> Hemat daya</span>}
             <span class="pointer-events-none absolute left-3 top-3 z-10 rounded-md bg-primary px-2 py-1 text-xs font-bold text-primary-content">Mode: {MODE_LABEL[mode]}</span>
           </div>
           <div>

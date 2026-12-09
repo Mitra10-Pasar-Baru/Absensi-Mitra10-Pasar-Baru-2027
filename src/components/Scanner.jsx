@@ -17,12 +17,15 @@ export default function Scanner({ camera = 'environment', onScan, paused = false
   const scanner = useRef();
   const cb = useRef(onScan);
   cb.current = onScan;
+  const fpsNow = useRef(fps); // fps bisa diubah tanpa menyalakan ulang kamera (mode hemat)
+  fpsNow.current = fps;
   const [err, setErr] = useState(null);
 
   useEffect(() => {
     let stopped = false;
     const s = new Html5Qrcode(id.current, { formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE], verbose: false });
     scanner.current = s;
+    s.getTimeoutFps = () => 1000 / Math.max(1, fpsNow.current);
     s.start(
       { facingMode: camera },
       { fps, disableFlip: false },
