@@ -195,7 +195,7 @@ export default function LpPintu({ query = {} }) {
 
   return (
     <>
-      <Bar title="Rekap LP Pintu" backTo={p.lp_pintu ? undefined : '/menu'}
+      <Bar title="Rekap LP-PK" backTo={p.lp_pintu ? undefined : '/menu'}
         right={<button class="btn btn-ghost btn-sm btn-square" onClick={() => { reload(); }} aria-label="Muat ulang"><RefreshCw size={18} class={qr && qr.isFetching ? 'animate-spin' : ''} /></button>} />
       <Page>
         <div class="flex flex-wrap gap-2">
@@ -221,7 +221,7 @@ export default function LpPintu({ query = {} }) {
         {tab === 'jadwal' && (all ? <Kesesuaian rows={rows} shifts={shifts} q={ql} /> : !err && <Spinner />)}
         {tab === 'hp' && <Izin type="pakai_hp" date={date} dept={dept} q={ql} today={p.today} />}
         {tab === 'luar' && <Izin type="dinas_luar" date={date} dept={dept} q={ql} today={p.today} />}
-        {p.lp_pintu && <p class="mt-2 text-xs text-base-content/50">Akun LP Pintu hanya bisa melihat rekap. Izin pakai HP dan dinas luar diajukan karyawan di aplikasi lalu disetujui atasannya.</p>}
+        {p.lp_pintu && <p class="mt-2 text-xs text-base-content/50">Akun LP-PK hanya bisa melihat rekap. Izin pakai HP dan dinas luar diajukan karyawan di aplikasi lalu disetujui atasannya.</p>}
       </Page>
     </>
   );

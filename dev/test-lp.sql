@@ -1,4 +1,4 @@
--- Uji 0007–0008 (LP Pintu, izin pakai HP & dinas luar). Jalankan SETELAH dev/test.sql.
+-- Uji 0007–0008 (LP-PK, izin pakai HP & dinas luar). Jalankan SETELAH dev/test.sql.
 \set ON_ERROR_STOP 1
 \pset tuples_only on
 create or replace function pg_temp.as_uid(u text) returns void language sql as $$
@@ -11,11 +11,11 @@ exception when others then if sqlerrm like 'EXPECTED%' then raise; end if; retur
 create or replace function pg_temp.check(label text, ok boolean) returns text language plpgsql as $$
 begin if not ok then raise exception 'CHECK FAILED: %', label; end if; return 'ok ' || label; end $$;
 
--- Akun LP Pintu (dibuat Store Manager lewat SQL, seperti di produksi)
+-- Akun LP-PK (dibuat Store Manager lewat SQL, seperti di produksi)
 reset role;
 insert into auth.users(id,email) values ('00000000-0000-0000-0000-0000000000aa','lp@x');
 insert into employees(nik, name, role, department, supervisor_id, lp_pintu, user_id)
-values ('LP-PINTU','LP Pintu Karyawan','staff','LP',(select id from employees where role='store_manager'),true,'00000000-0000-0000-0000-0000000000aa');
+values ('LP-PK','LP-PK','staff','LP',(select id from employees where role='store_manager'),true,'00000000-0000-0000-0000-0000000000aa');
 insert into auth.users(id,email) values ('00000000-0000-0000-0000-000000000005','budi2@x') on conflict do nothing;
 update employees set user_id = '00000000-0000-0000-0000-000000000005' where nik = 'ST001'; -- akun Budi direset di test.sql
 -- jadwal hari ini: Budi pagi, Sari libur
@@ -46,10 +46,10 @@ select pg_temp.check('masuk daftar approval TL', exists (select 1 from jsonb_arr
 select 'setujui hp', decide_request(:hp, true, 'oke')->>'status';
 select pg_temp.check('jadwal budi tetap P', (select shift_code from schedules where employee_id = (select id from employees where nik='ST001') and work_date = local_today()) = 'P');
 
--- LP Pintu
+-- LP-PK
 select pg_temp.as_uid('00000000-0000-0000-0000-0000000000aa');
-select pg_temp.check('profil LP', (my_profile()->>'lp_pintu')::boolean and (my_profile()->>'can_lp_report')::boolean and my_profile()->>'role_label' = 'LP Pintu');
-select pg_temp.check('rekap tanpa akun LP', not exists (select 1 from jsonb_array_elements(lp_rekap()) r where r->>'nik' = 'LP-PINTU'));
+select pg_temp.check('profil LP', (my_profile()->>'lp_pintu')::boolean and (my_profile()->>'can_lp_report')::boolean and my_profile()->>'role_label' = 'LP-PK');
+select pg_temp.check('rekap tanpa akun LP', not exists (select 1 from jsonb_array_elements(lp_rekap()) r where r->>'nik' = 'LP-PK'));
 select pg_temp.check('rekap budi terjadwal pagi', exists (select 1 from jsonb_array_elements(lp_rekap()) r where r->>'nik' = 'ST001' and r->>'shift' = 'P'
   and r->>'status' in ('tidak_hadir','belum_mulai')));
 select pg_temp.check('rekap sari libur', exists (select 1 from jsonb_array_elements(lp_rekap()) r where r->>'nik' = 'ST002' and r->>'status' = 'libur'));

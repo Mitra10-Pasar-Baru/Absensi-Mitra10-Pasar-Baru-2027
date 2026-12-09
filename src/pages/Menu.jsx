@@ -7,12 +7,12 @@ export default function Menu() {
   const { profile: p } = useApp();
   const lead = p.has_subordinates || p.is_admin;
   const items = p.lp_pintu ? [
-    ['#/lp', ShieldCheck, 'Rekap LP Pintu', 'Absensi, kesesuaian jadwal, izin HP, dinas luar'],
+    ['#/lp', ShieldCheck, 'Rekap LP-PK', 'Absensi, kesesuaian jadwal, izin HP, dinas luar'],
   ] : [
     ['#/qr', QrCode, 'QR Saya', 'Untuk absen di tablet pintu'],
     lead && ['#/tim', Users, 'Kehadiran tim', 'Siapa yang sudah masuk hari ini'],
     lead && ['#/rekap', BarChart3, 'Rekap absensi', 'Rekap bulanan & unduh Excel'],
-    p.can_lp_report && ['#/lp', ShieldCheck, 'Rekap LP Pintu', 'Absensi hari ini, kesesuaian jadwal, izin HP, dinas luar'],
+    p.can_lp_report && ['#/lp', ShieldCheck, 'Rekap LP-PK', 'Absensi hari ini, kesesuaian jadwal, izin HP, dinas luar'],
     !p.is_admin && p.can_edit_schedule && ['#/admin/jadwal', CalendarRange, 'Susun jadwal tim', 'Isi jadwal anggota tim; diterbitkan Manager/HR'],
   ].filter(Boolean);
   const admin = p.is_admin ? [

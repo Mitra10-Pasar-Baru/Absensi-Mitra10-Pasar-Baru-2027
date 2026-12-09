@@ -131,7 +131,7 @@ export default function App() {
     );
   }
   if (route.path === '/aktivasi' || route.path === '/login') { go(profile.lp_pintu ? '/lp' : '/'); return null; }
-  // Akun LP Pintu (akun bersama di HP pintu) hanya membuka rekap LP dan menu.
+  // Akun LP-PK (akun bersama di HP pintu) hanya membuka rekap LP dan menu.
   if (profile.lp_pintu && route.path !== '/lp' && route.path !== '/menu') { go('/lp'); return null; }
 
   let Page = null, params = {};
