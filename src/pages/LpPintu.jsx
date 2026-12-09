@@ -8,7 +8,7 @@ import { Bar, Card, Badge, Shift, Spinner, ErrorBox, Empty, useData, Row, Page }
 // Rekap untuk petugas LP di pintu karyawan (juga Manager, HR, Store Manager).
 // Data dari lp_rekap() dan lp_izin() di database (0008_lp_pintu.sql).
 
-const ST = {
+export const ST = {
   sesuai: ['Hadir', 'badge-success'],
   terlambat: ['Terlambat', 'badge-warning'],
   tidak_hadir: ['Tidak hadir', 'badge-error'],
@@ -39,7 +39,7 @@ function Stat({ label, value, tone = '', active, onClick }) {
   );
 }
 
-const shiftText = (r) => r.shift_name ? `${r.shift_name}${r.start ? ` ${fmtTime(r.start)}–${fmtTime(r.end)}` : ''}` : 'Tanpa jadwal';
+export const shiftText = (r) => r.shift_name ? `${r.shift_name}${r.start ? ` ${fmtTime(r.start)}–${fmtTime(r.end)}` : ''}` : 'Tanpa jadwal';
 const match = (q) => (r) => !q || `${r.name} ${r.nik} ${r.department || ''}`.toLowerCase().includes(q);
 
 function Absensi({ rows, shifts, q }) {
