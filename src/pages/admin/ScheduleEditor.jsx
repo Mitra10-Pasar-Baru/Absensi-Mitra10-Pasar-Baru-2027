@@ -7,6 +7,10 @@ import { fmtMonth, fmtDateTime, daysOfMonth, monthStart, addMonths } from '../..
 import { Bar, MonthPicker, Spinner, ErrorBox, Badge, Shift, useData, toast, Page, Sheet } from '../../components/ui.jsx';
 import ScheduleGrid from '../../components/ScheduleGrid.jsx';
 
+// Sales dipecah per zona (ZONA 1–5, PROJECT); bagian lain tetap per bagian.
+const groupOf = (e) => (e.department === 'Sales' ? `Sales · ${e.zone || 'tanpa zona'}` : e.department);
+const TL = '__tl';
+
 export default function ScheduleEditor() {
   const { profile: p, shifts } = useApp();
   const [month, setMonth] = useState(addMonths(monthStart(p.today), 1));
@@ -19,13 +23,16 @@ export default function ScheduleEditor() {
 
   const [data, err, reload] = useData(['schedule', 'editor', month], async () => {
     const [all, sch, m, subs] = await Promise.all([
-      select(supabase.from('employees').select('id,name,department,role').eq('active', true).eq('lp_pintu', false).order('department').order('name')),
+      select(supabase.from('employees').select('id,name,department,zone,role').eq('active', true).eq('lp_pintu', false).order('department').order('name')),
       select(supabase.from('schedules').select('employee_id,work_date,shift_code').gte('work_date', month).lte('work_date', days[days.length - 1]).limit(10000)),
       select(supabase.from('schedule_months').select('*').eq('month', month)),
       p.is_admin ? null : rpc('team_ids', { p_emp: p.id }),
     ]);
     // Team Leader hanya menyusun jadwal anggota timnya.
-    const emps = subs ? all.filter((e) => subs.includes(e.id)) : all;
+    const emps = (subs ? all.filter((e) => subs.includes(e.id)) : all).map((e) => {
+      const group = groupOf(e);
+      return { ...e, group, department: e.role === 'team_leader' ? `${group || '-'} · Team Leader` : group };
+    }).sort((a, b) => (a.group || '').localeCompare(b.group || '', 'id', { numeric: true }) || a.name.localeCompare(b.name, 'id'));
     const cells = {};
     sch.forEach((s) => { cells[`${s.employee_id}|${s.work_date}`] = s.shift_code; });
     return { emps, cells, month: m[0] };
@@ -39,8 +46,9 @@ export default function ScheduleEditor() {
 
   if (!data) return <><Bar title="Susun jadwal" backTo="/menu" /><Page><ErrorBox error={err} onRetry={reload} /><Spinner /></Page></>;
 
-  const depts = [...new Set(data.emps.map((e) => e.department).filter(Boolean))].sort();
-  const emps = data.emps.filter((e) => !dept || e.department === dept);
+  const depts = [...new Set(data.emps.map((e) => e.group).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
+  const hasTL = data.emps.some((e) => e.role === 'team_leader');
+  const emps = data.emps.filter((e) => !dept || (dept === TL ? e.role === 'team_leader' : e.group === dept));
   const cells = { ...data.cells, ...dirty };
   Object.keys(dirty).forEach((k) => { if (dirty[k] === null) delete cells[k]; });
   const published = data.month && data.month.status === 'published';
@@ -100,9 +108,11 @@ export default function ScheduleEditor() {
         <div class="mb-3 flex flex-wrap items-center gap-2">
           <MonthPicker value={month} onChange={changeMonth} fmt={fmtMonth} />
           {published ? <Badge kind="badge-success">Terbit {fmtDateTime(data.month.published_at)}</Badge> : <Badge kind="badge-warning">Draf</Badge>}
-          {depts.length > 1 && (
+          {(depts.length > 1 || hasTL) && (
             <select class="select select-sm w-auto" value={dept} onChange={(e) => setDept(e.target.value)} aria-label="Bagian">
-              <option value="">Semua bagian</option>{depts.map((d) => <option>{d}</option>)}
+              <option value="">Semua bagian</option>
+              {hasTL && <option value={TL}>Team Leader</option>}
+              {depts.map((d) => <option>{d}</option>)}
             </select>
           )}
           <span class="flex-1" />
