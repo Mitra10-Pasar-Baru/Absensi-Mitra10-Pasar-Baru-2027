@@ -142,7 +142,7 @@ export async function buildAbsensiXlsx(data, parts, filename) {
       const work = vin != null && vout != null ? (((vout - vin) % 1) + 1) % 1 - (dur === '' ? 0 : dur / 1440) : '';
       const r = dh.getRow(k);
       const dt = toDate(d);
-      r.values = [dt, HARI[dt.getUTCDay()], nik, name, dept, jab, sh, vst, ven, vin, vout,
+      r.values = [dt, HARI[dt.getUTCDay()], nik, name, dept || '-', jab, sh, vst, ven, vin, vout,
         f(`IF(OR(J${k}="",H${k}=""),"",IF(ROUND((J${k}-H${k})*1440,0)>Info!$B$10,ROUND((J${k}-H${k})*1440,0),0))`, late),
         f(`IF(OR(K${k}="",I${k}=""),"",MAX(0,ROUND((I${k}-K${k})*1440,0)))`, early),
         toTime(bo), toTime(bb), dur,
@@ -195,7 +195,7 @@ export async function buildAbsensiXlsx(data, parts, filename) {
       const cnt = (code) => `COUNTIFS(${rng('C')},$A${k},${rng('U')},"${code}")`;
       const hadir = c(o, 'H') + c(o, 'T') + c(o, 'M');
       const sched = o.total - c(o, 'L') - c(o, 'M') - c(o, '-') - c(o, '');
-      rk.getRow(k).values = [e.nik, e.name, e.department, e.jab,
+      rk.getRow(k).values = [e.nik, e.name, e.department || '-', e.jab,
         f(`COUNTIFS(${rng('C')},$A${k})-M${k}-N${k}-${cnt('-')}-COUNTIFS(${rng('C')},$A${k},${rng('U')},"")`, sched),
         f(`${cnt('H')}+${cnt('T')}+${cnt('M')}`, hadir), f(cnt('T'), c(o, 'T')), f(`SUMIFS(${rng('L')},${rng('C')},$A${k})`, o.lateMin),
         f(cnt('A'), c(o, 'A')), f(cnt('C'), c(o, 'C')), f(cnt('S'), c(o, 'S')), f(cnt('I'), c(o, 'I')), f(cnt('L'), c(o, 'L')), f(cnt('M'), c(o, 'M')),
@@ -289,7 +289,7 @@ export async function buildAbsensiXlsx(data, parts, filename) {
         const codes = ds.map((d) => codeBy[`${e.nik}|${ymd(d)}`] ?? '');
         const cnt = (x) => codes.filter((y) => y === x).length;
         const rg = `${Lf}${k}:${Ll}${k}`;
-        mx.getRow(k).values = [e.nik, e.name, e.department, ...codes,
+        mx.getRow(k).values = [e.nik, e.name, e.department || '-', ...codes,
           f(`COUNTIF(${rg},"H")`, cnt('H')), f(`COUNTIF(${rg},"T")`, cnt('T')), f(`COUNTIF(${rg},"A")`, cnt('A')),
           f(`COUNTIF(${rg},"C")+COUNTIF(${rg},"S")+COUNTIF(${rg},"I")`, cnt('C') + cnt('S') + cnt('I')), f(`COUNTIF(${rg},"L")`, cnt('L'))];
       });

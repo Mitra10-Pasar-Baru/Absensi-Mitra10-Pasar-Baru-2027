@@ -11,7 +11,7 @@ export default function Menu() {
   ] : [
     ['#/qr', QrCode, 'QR Saya', 'Untuk absen di tablet pintu'],
     lead && ['#/tim', Users, 'Kehadiran tim', 'Siapa yang sudah masuk hari ini'],
-    lead && ['#/rekap', BarChart3, 'Rekap absensi', 'Rekap bulanan & unduh Excel'],
+    lead && ['#/rekap', BarChart3, 'Rekap absensi', 'Rekap bulanan per karyawan'],
     p.can_lp_report && ['#/lp', ShieldCheck, 'Rekap LP-PK', 'Absensi hari ini, kesesuaian jadwal, izin HP, dinas luar'],
     !p.is_admin && p.can_edit_schedule && ['#/admin/jadwal', CalendarRange, 'Susun jadwal tim', 'Isi jadwal anggota tim; diterbitkan Manager/HR'],
   ].filter(Boolean);

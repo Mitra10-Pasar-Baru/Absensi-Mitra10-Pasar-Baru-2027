@@ -107,6 +107,7 @@ export default function Report() {
   const sum = (k) => list.reduce((a, r) => a + r[k], 0);
 
   // Satu file Excel berisi dua sheet: Rekap dan Detail harian.
+  // eslint-disable-next-line no-unused-vars -- digantikan menu Tarik data absensi (HR & SM)
   const exportXlsx = async () => {
     setBusy(true);
     try {
@@ -147,9 +148,10 @@ export default function Report() {
             </select>
           )}
           <span class="flex-1" />
-          <button class="btn btn-sm btn-success" onClick={exportXlsx} disabled={!rows || busy}>
-            {busy ? <span class="loading loading-spinner loading-xs" /> : <FileSpreadsheet size={16} />} Unduh Excel
-          </button>
+          {/* Tarik data ke Excel hanya untuk HR & Store Manager (aturan Erik, 9 Des 2026) */}
+          {p.can_export && (
+            <a class="btn btn-sm btn-success" href="#/admin/tarik"><FileSpreadsheet size={16} /> Tarik data (Excel)</a>
+          )}
         </div>
         <ErrorBox error={err} onRetry={reload} />
         {!rows ? <Spinner /> : (<>
