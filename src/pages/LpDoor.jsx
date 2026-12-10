@@ -363,6 +363,7 @@ export default function LpDoor() {
         if (m < lim) continue;
         const stage = Math.floor((m - lim) / 10);
         if (told.current[x.id] !== undefined && told.current[x.id] >= stage) continue;
+        if (soundRef.current && !isUnlocked()) continue; // tunggu layar disentuh sekali agar suara bisa diputar
         const first = told.current[x.id] === undefined;
         told.current[x.id] = stage;
         const over = stage * 10;
