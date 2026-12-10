@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useQueryClient } from '@tanstack/react-query';
-import { Clock3, Coffee, DoorOpen, Menu as IMenu, Wifi, WifiOff, ClipboardCheck, CalendarCheck, Smartphone, CloudUpload, Moon, Leaf } from 'lucide-preact';
+import { QrCode, Clock3, Coffee, DoorOpen, Menu as IMenu, Wifi, WifiOff, ClipboardCheck, CalendarCheck, Smartphone, CloudUpload, Moon, Leaf } from 'lucide-preact';
 import { useApp } from '../app.jsx';
 import { supabase, rpc } from '../lib/supabase.js';
 import { makeQueue } from '../lib/queue.js';
@@ -100,8 +100,8 @@ function izinText(list, type) {
 function ResultCard({ r }) {
   if (!r) {
     return (
-      <div class="flex min-h-36 items-center gap-3 rounded-2xl border-2 border-dashed border-base-300 bg-base-100 p-4 text-base-content/60">
-        Pilih jenis scan, lalu minta karyawan menunjukkan QR (di HP atau ID card) ke kamera.
+      <div class="flex h-11 shrink-0 items-center gap-2 rounded-xl border border-dashed border-base-300 bg-base-100 px-3 text-xs text-base-content/60">
+        <QrCode size={16} class="shrink-0" /><span class="truncate">Pilih jenis scan, lalu tunjukkan QR (HP / ID card) ke kamera</span>
       </div>
     );
   }
@@ -278,6 +278,8 @@ export default function LpDoor() {
     return () => { clearInterval(h); document.removeEventListener('visibilitychange', vis); };
   }, []);
   const [result, setResult] = useState(null);
+  // Kartu hasil scan tampil 10 detik, lalu kembali ke petunjuk 1 baris (Scan Terakhir terlihat penuh).
+  useEffect(() => { if (!result) return; const h = setTimeout(() => setResult(null), 10_000); return () => clearTimeout(h); }, [result]);
   const [tab, setTab] = useState('absen');
   const [dept, setDept] = useState('');
   const [online, setOnline] = useState(navigator.onLine);
