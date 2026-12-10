@@ -34,6 +34,11 @@ export default function Activate({ query }) {
       if (error && /already registered/i.test(error.message)) {
         // Akun sudah dibuat pada percobaan sebelumnya tetapi belum terhubung: coba masuk.
         ({ data, error } = await supabase.auth.signInWithPassword({ email, password: pw }));
+        if (error && /Invalid login credentials/i.test(error.message)) {
+          // Login lama belum tersambung & kata sandinya beda: hapus (sah karena kode aktivasi benar), buat ulang.
+          const cleared = await rpc('reset_orphan_login', { p_nik: nik, p_code: code }).catch(() => false);
+          if (cleared) ({ data, error } = await supabase.auth.signUp({ email, password: pw }));
+        }
       }
       if (error) throw error;
       if (!data.session) throw new Error('Akun dibuat tetapi belum bisa masuk. Admin perlu mematikan "Confirm email" di Supabase (lihat README).');
