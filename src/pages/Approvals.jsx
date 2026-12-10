@@ -174,13 +174,13 @@ export function ApprovalDetail({ params }) {
           <TeamImpact r={r} />
           {r.can_decide ? (<>
             {r.decide_as === 'wakil' && <div role="alert" class="alert alert-warning alert-soft mb-3">Anda menyetujui sebagai wakil {r.approver && r.approver.name}. Setelah itu pengajuan tetap perlu persetujuan Manager sebelum berlaku.</div>}
-            <Field label="Catatan (opsional, wajib bila menolak)" id="anote">
+            <Field label="Catatan (opsional)" id="anote">
               <input id="anote" class="input w-full" value={note} onInput={(e) => setNote(e.target.value)} placeholder="Misal: oke, jangan lupa serah terima" />
             </Field>
             {r.decide_as !== 'wakil' && <div class="mt-2 flex gap-2 rounded-xl bg-primary/10 p-2.5 text-xs text-primary"><IdCard size={16} class="shrink-0" /><span><b>Setujui perlu scan ID card Anda.</b> Setelah menekan Setujui, kamera terbuka. Pindai QR di ID card milik Anda sendiri, baru persetujuan tersimpan.</span></div>}
             <div class="mt-2 grid grid-cols-2 gap-3">
               <button class="btn btn-error" disabled={busy} onClick={() => decide(false)}><X size={18} /> Tolak</button>
-              <button class="btn btn-success" disabled={busy} onClick={approve}><Check size={18} /> {r.decide_as === 'wakil' ? 'Setujui' : 'Setujui → scan ID card'}</button>
+              <button class="btn btn-success" disabled={busy} onClick={approve}><Check size={18} /> {r.decide_as === 'wakil' ? 'Setujui' : 'Setujui · scan ID'}</button>
             </div>
             {remoteOk && r.decide_as !== 'wakil' && (<>
               <button class="btn btn-outline btn-primary mt-2 w-full border-dashed" disabled={busy} onClick={() => decide(true)}>Setujui jarak jauh (tanpa scan)</button>
