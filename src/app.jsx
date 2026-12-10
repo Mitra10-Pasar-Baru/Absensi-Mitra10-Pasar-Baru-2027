@@ -8,7 +8,7 @@ import { useRoute, match, go } from './lib/router.js';
 import { Toaster, Spinner } from './components/ui.jsx';
 
 import Login from './pages/Login.jsx';
-import Activate from './pages/Activate.jsx';
+import Activate, { PENDING_CLAIM } from './pages/Activate.jsx';
 import Home from './pages/Home.jsx';
 import MyQR from './pages/MyQR.jsx';
 const Schedule = lazy(() => import('./pages/Schedule.jsx'));
@@ -58,6 +58,28 @@ const ROUTES = [
   ['/admin/pengaturan', Settings, (p) => p.is_admin],
   ['/admin/tarik', Export, (p) => p.can_export],
 ];
+
+// Akun login tapi belum tersambung ke data karyawan. Bila aktivasi di perangkat ini baru saja
+// terputus (halaman termuat ulang sebelum penyambungan), sambungkan otomatis.
+function NotLinked({ err }) {
+  const [state, setState] = useState(() => { try { return sessionStorage.getItem(PENDING_CLAIM) ? 'menyambung' : 'gagal'; } catch { return 'gagal'; } });
+  useEffect(() => {
+    if (state !== 'menyambung') return;
+    let pc; try { pc = JSON.parse(sessionStorage.getItem(PENDING_CLAIM)); } catch { pc = null; }
+    if (!pc) { setState('gagal'); return; }
+    rpc('claim_account', { p_nik: pc.nik, p_code: pc.code })
+      .then(() => { try { sessionStorage.removeItem(PENDING_CLAIM); } catch { /* abaikan */ } location.hash = '/'; location.reload(); })
+      .catch(() => { try { sessionStorage.removeItem(PENDING_CLAIM); } catch { /* abaikan */ } setState('gagal'); });
+  }, [state]);
+  if (state === 'menyambung') return <Centered title="Menyelesaikan aktivasi…"><Spinner /></Centered>;
+  return (
+    <Centered title="Akun belum terhubung">
+      <p>{err ? err.message : 'Akun ini belum terhubung ke data karyawan atau sudah dinonaktifkan.'}</p>
+      <p class="mt-2 text-sm text-base-content/70">Bila Anda baru saja aktivasi: ketuk Keluar, lalu ulangi <b>Aktivasi akun</b> dengan NIK, kode, dan <b>kata sandi yang sama</b>. Bila masih gagal, hubungi HR.</p>
+      <button class="btn btn-primary mt-4 w-full" onClick={() => supabase.auth.signOut()}>Keluar</button>
+    </Centered>
+  );
+}
 
 function Tabs({ path, profile, pending }) {
   const tabs = profile.lp_pintu ? [['/lp', 'Rekap LP', ShieldCheck]]
@@ -126,12 +148,7 @@ export default function App() {
   if (!session) return <>{route.path === '/aktivasi' ? <Activate query={route.query} /> : <Login />}<Toaster /></>;
   if (prof.isLoading) return <Spinner />;
   if (prof.error || !profile) {
-    return (
-      <Centered title="Akun belum terhubung">
-        <p>{prof.error ? prof.error.message : 'Akun ini belum terhubung ke data karyawan atau sudah dinonaktifkan. Hubungi HR.'}</p>
-        <button class="btn btn-primary mt-4 w-full" onClick={() => supabase.auth.signOut()}>Keluar</button>
-      </Centered>
-    );
+    return <NotLinked err={prof.error} />;
   }
   if (route.path === '/aktivasi' || route.path === '/login') { go(profile.lp_pintu ? '/lp' : '/'); return null; }
   // Akun LP-PK (akun bersama di HP pintu) hanya membuka rekap LP dan menu.

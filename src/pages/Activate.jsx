@@ -3,6 +3,8 @@ import { ChevronLeft } from 'lucide-preact';
 import { supabase, nikToEmail, errMsg, rpc } from '../lib/supabase.js';
 import { Brand } from './Login.jsx';
 
+export const PENDING_CLAIM = 'absensi-pending-claim';
+
 export default function Activate({ query }) {
   const [nik, setNik] = useState(query.nik || '');
   const [code, setCode] = useState(query.kode || '');
@@ -26,6 +28,8 @@ export default function Activate({ query }) {
     setBusy(true);
     try {
       const email = nikToEmail(nik);
+      // Disimpan dulu: bila halaman termuat ulang tepat setelah akun dibuat, penyambungan dilanjutkan otomatis.
+      try { sessionStorage.setItem(PENDING_CLAIM, JSON.stringify({ nik, code })); } catch { /* abaikan */ }
       let { data, error } = await supabase.auth.signUp({ email, password: pw });
       if (error && /already registered/i.test(error.message)) {
         // Akun sudah dibuat pada percobaan sebelumnya tetapi belum terhubung: coba masuk.
@@ -34,6 +38,7 @@ export default function Activate({ query }) {
       if (error) throw error;
       if (!data.session) throw new Error('Akun dibuat tetapi belum bisa masuk. Admin perlu mematikan "Confirm email" di Supabase (lihat README).');
       await rpc('claim_account', { p_nik: nik, p_code: code });
+      try { sessionStorage.removeItem(PENDING_CLAIM); } catch { /* abaikan */ }
       location.hash = '/';
       location.reload();
     } catch (e2) {
