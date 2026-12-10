@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useQueryClient } from '@tanstack/react-query';
-import { QrCode, Clock3, Coffee, DoorOpen, Menu as IMenu, Wifi, WifiOff, ClipboardCheck, CalendarCheck, Smartphone, CloudUpload, Moon, Leaf } from 'lucide-preact';
+import { QrCode, Clock3, Coffee, DoorOpen, Menu as IMenu, Wifi, WifiOff, ClipboardCheck, CalendarCheck, Smartphone, CloudUpload, Moon, Leaf, Volume2, VolumeX, AlarmClock } from 'lucide-preact';
+import { unlock, isUnlocked, announce, stopAll, breakOverText } from '../lib/announce.js';
 import { useApp } from '../app.jsx';
 import { supabase, rpc } from '../lib/supabase.js';
 import { makeQueue } from '../lib/queue.js';
@@ -345,6 +346,36 @@ export default function LpDoor() {
   const fr = useMemo(() => (rows || []).filter((r) => !dept || r.department === dept), [rows, dept]);
   const fx = useMemo(() => (exits || []).filter((r) => !dept || r.department === dept), [exits, dept]);
 
+  // Pengumuman suara saat istirahat habis (tepat di batas, lalu diulang tiap 10 menit sampai kembali).
+  const [soundOn, setSoundOn] = useState(() => { try { return localStorage.getItem('lp-suara') !== '0'; } catch { return true; } });
+  const [audioOk, setAudioOk] = useState(isUnlocked());
+  const [notice, setNotice] = useState(null);
+  const told = useRef({});
+  const exitsRef = useRef(exits); exitsRef.current = exits;
+  const soundRef = useRef(soundOn); soundRef.current = soundOn;
+  const toggleSound = () => { const v = !soundOn; setSoundOn(v); try { localStorage.setItem('lp-suara', v ? '1' : '0'); } catch { /* abaikan */ } if (!v) stopAll(); };
+  useEffect(() => {
+    const check = () => {
+      const now = Date.now();
+      for (const x of exitsRef.current || []) {
+        if (x.kind !== 'istirahat' || x.back_at) continue;
+        const lim = x.limit || 60, m = Math.floor((now - Date.parse(x.out_at)) / 60000);
+        if (m < lim) continue;
+        const stage = Math.floor((m - lim) / 10);
+        if (told.current[x.id] !== undefined && told.current[x.id] >= stage) continue;
+        const first = told.current[x.id] === undefined;
+        told.current[x.id] = stage;
+        const over = stage * 10;
+        setNotice({ name: x.name, dept: x.department, out: x.out_at, m, over, t: now });
+        if (soundRef.current) announce(breakOverText(x.name, x.department, first && stage > 0 ? m - lim : over));
+      }
+    };
+    check();
+    const h = setInterval(check, 30_000);
+    return () => clearInterval(h);
+  }, [exits]);
+  useEffect(() => { if (!notice) return; const h = setTimeout(() => setNotice(null), 15_000); return () => clearTimeout(h); }, [notice]);
+
   // ---- data hari ini di tablet + antrian kirim ----
   const stateRef = useRef(null);      // keadaan lokal (snapshot + scan yang belum terkirim)
   const offsetRef = useRef(0);        // selisih jam tablet vs server (ms)
@@ -443,7 +474,7 @@ export default function LpDoor() {
   };
 
   return (
-    <div class="flex h-[100dvh] flex-col bg-base-200" onPointerDown={wakeUp}>
+    <div class="flex h-[100dvh] flex-col bg-base-200" onPointerDown={() => { wakeUp(); if (!audioOk && unlock()) setAudioOk(true); }}>
       {power === 'tidur' && (
         <button type="button" class="fixed inset-0 z-50 flex cursor-pointer flex-col items-center justify-center gap-4 bg-black/85 text-white" onPointerDown={(e) => e.stopPropagation()} onClick={wakeUp}>
           <Moon size={56} class="text-warning" />
@@ -459,9 +490,20 @@ export default function LpDoor() {
           <div class="ml-auto"><Clock /></div>
           {pending.length > 0 && <span class="badge badge-sm badge-warning font-bold" title="Scan tersimpan di tablet, dikirim otomatis"><CloudUpload size={12} /> {pending.length} scan menunggu dikirim</span>}
           <span class={`badge badge-sm font-bold ${online ? 'badge-success' : 'badge-error'}`} title={snapAt ? `Data tablet diperbarui ${fmtTime(new Date(snapAt))}` : 'Memuat data tablet…'}>{online ? <Wifi size={12} /> : <WifiOff size={12} />} {online ? 'Online' : 'Offline'}</span>
+          <button type="button" onClick={toggleSound} aria-pressed={soundOn} title={soundOn && !audioOk ? 'Ketuk layar sekali untuk mengaktifkan suara' : ''}
+            class={`btn btn-sm gap-1 rounded-full border-0 ${soundOn ? (audioOk ? 'bg-success text-success-content' : 'bg-warning text-warning-content') : 'bg-white/25 text-primary-content'}`}>
+            {soundOn ? <Volume2 size={14} /> : <VolumeX size={14} />}{soundOn ? (audioOk ? 'Suara aktif' : 'Ketuk untuk aktifkan suara') : 'Suara mati'}</button>
           <a href="#/menu" class="btn btn-ghost btn-sm btn-square text-primary-content" aria-label="Menu"><IMenu size={20} /></a>
         </div>
         <div class="h-1.5" style="background: linear-gradient(90deg,#e2231a 0 33%,#ffcc00 33% 66%,#fff 66%)" />
+        {notice && (
+          <div role="status" aria-live="polite" class="mx-4 mt-3 flex items-center gap-3 rounded-2xl border-2 border-warning bg-warning/15 px-4 py-2.5">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-warning text-warning-content"><AlarmClock size={20} /></span>
+            <div class="min-w-0"><b class="block text-base">{notice.over > 0 ? `${notice.name} lewat batas istirahat ${notice.over} menit` : `Waktu istirahat ${notice.name} sudah selesai`}</b>
+              <span class="text-sm text-base-content/60">{notice.dept || '–'} · keluar {fmtTime(notice.out)} · {notice.m} menit</span></div>
+            <button type="button" class="btn btn-ghost btn-sm ml-auto" onClick={() => setNotice(null)} aria-label="Tutup">✕</button>
+          </div>
+        )}
       </header>
       <main class="grid min-h-0 flex-1 gap-4 overflow-auto p-4 md:grid-cols-[minmax(340px,500px)_1fr] md:overflow-hidden">
         <section class="flex min-h-0 flex-col gap-3">
