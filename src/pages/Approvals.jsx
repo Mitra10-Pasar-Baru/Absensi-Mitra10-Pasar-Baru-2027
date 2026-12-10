@@ -8,6 +8,7 @@ import { REQ_LABEL, reqSummary, fmtDate, fmtDateTime } from '../lib/fmt.js';
 import { Bar, Card, Spinner, ErrorBox, Empty, useData, toast, StatusBadge, Row, Page, Field } from '../components/ui.jsx';
 import Scanner from '../components/Scanner.jsx';
 import { RequestInfo } from './Requests.jsx';
+import { TlPendingList } from './TlSchedule.jsx';
 
 export default function Approvals() {
   const { profile } = useApp();
@@ -34,6 +35,7 @@ export default function Approvals() {
             )) : <Empty>Tidak ada pengajuan yang menunggu.</Empty>}
           </Card>
         )}
+        <TlPendingList />
         <p class="text-sm text-base-content/60">Cara utama: minta pemohon menunjukkan QR pengajuan di HP-nya lalu pindai. Bila Anda sedang di luar toko, buka pengajuan dari daftar di atas. Bila Team Leader berhalangan (libur, cuti, sakit, izin, atau belum merespons 2 jam), Team Leader lain bisa menyetujui sebagai wakil, lalu pengajuan tetap perlu persetujuan Manager. Manager, HR, dan Store Manager bisa memutuskan pengajuan siapa pun.</p>
       </Page>
     </>

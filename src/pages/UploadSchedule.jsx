@@ -5,7 +5,8 @@ import { supabase, rpc, select } from '../lib/supabase.js';
 import { fmtDate, fmtMonth, daysOfMonth, addDays } from '../lib/fmt.js';
 import { Bar, Card, Badge, Spinner, ErrorBox, useData, Page, Shift, toast } from '../components/ui.jsx';
 import { refresh } from '../lib/query.js';
-import { buildTemplate, readXlsx } from '../lib/scheduleTemplate.js';
+import { buildTemplate, readXlsx, parseGrid, csvGrid } from '../lib/scheduleTemplate.js';
+import { TlTab } from './TlSchedule.jsx';
 
 // Upload jadwal lewat CSV. Dibuka H-3 s/d H+3 dari tanggal 1 untuk semua peran;
 // SM/HR/Manager bisa membuka sementara untuk uji coba. Hasil upload langsung berlaku.
@@ -32,64 +33,6 @@ function Timeline({ info }) {
   );
 }
 
-function csvSplit(line, sep) {
-  const out = []; let cur = '', q = false;
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (q) { if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
-    else if (c === '"') q = true; else if (c === sep) { out.push(cur); cur = ''; } else cur += c;
-  }
-  out.push(cur); return out.map((s) => s.trim());
-}
-
-// Baca tabel (dari CSV atau Excel) -> { rows: [{nik, name, days:{date:code}, errors:[], past:n}], fileErrors: [] }
-function parseGrid(grid, info, month, shiftCodes) {
-  const hi = grid.findIndex((r) => r && r.some((c) => /^nik$/i.test(String(c || '').trim())));
-  if (hi < 0) return { rows: [], fileErrors: ['Kolom "NIK" tidak ditemukan. Pakai template dari tombol Download.'] };
-  const head = grid[hi].map((c) => String(c || '').trim());
-  const iNik = head.findIndex((h) => /^nik$/i.test(h));
-  const iName = head.findIndex((h) => /^nama$/i.test(h));
-  const days = daysOfMonth(month);
-  const cols = head.map((h) => {
-    if (/^\d{4}-\d{2}-\d{2}/.test(h)) return days.includes(h.slice(0, 10)) ? h.slice(0, 10) : 'luar';
-    if (/^\d{1,2}$/.test(h) && Number(h) >= 1 && Number(h) <= days.length) return days[Number(h) - 1];
-    return null;
-  });
-  const fileErrors = [];
-  if (cols.includes('luar')) fileErrors.push(`Ada kolom tanggal di luar ${fmtMonth(month)}; kolom itu diabaikan.`);
-  if (!cols.some((c) => c && c !== 'luar')) return { rows: [], fileErrors: ['Tidak ada kolom tanggal. Pakai template dari tombol Download.'] };
-  const scope = Object.fromEntries(info.employees.map((e) => [e.nik.toUpperCase(), e]));
-  const seen = new Set();
-  const rows = grid.slice(hi + 1).map((c) => {
-    c = c || [];
-    const nik = String(c[iNik] || '').trim();
-    if (!nik) return null;
-    const e = scope[nik.toUpperCase()];
-    const r = { nik: e ? e.nik : nik, name: e ? e.name : (c[iName] || '–'), dept: e && e.department, days: {}, errors: [], past: 0 };
-    if (!e) r.errors.push(`NIK ${nik} bukan karyawan yang jadwalnya bisa Anda isi`);
-    if (seen.has(nik.toUpperCase())) r.errors.push('NIK ini muncul lebih dari sekali');
-    seen.add(nik.toUpperCase());
-    cols.forEach((d, i) => {
-      if (!d || d === 'luar') return;
-      const v = String(c[i] || '').trim().toUpperCase();
-      if (!v) return;
-      if (!shiftCodes.includes(v)) { r.errors.push(`Tgl ${Number(d.slice(8))}: kode "${c[i]}" tidak dikenal`); return; }
-      if (d < info.today) { r.past++; return; }
-      r.days[d] = v;
-    });
-    return r;
-  }).filter(Boolean);
-  return { rows, fileErrors };
-}
-
-function csvGrid(text) {
-  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim());
-  if (!lines.length) return [];
-  const first = lines.find((l) => /nik/i.test(l)) || lines[0];
-  const sep = (first.match(/;/g) || []).length >= (first.match(/,/g) || []).length ? ';' : ',';
-  return lines.map((l) => csvSplit(l, sep));
-}
-
 export default function UploadSchedule() {
   const { profile: p, shifts } = useApp();
   const [info, err, reload] = useData(['upload-info'], () => rpc('schedule_upload_info'), { staleTime: 0 });
@@ -100,6 +43,8 @@ export default function UploadSchedule() {
   const [done, setDone] = useState(null);
   const [showAll, setShowAll] = useState(false);
   const [trial, setTrial] = useState(null);
+  const [tab, setTab] = useState(() => (location.hash.includes('tab=tl') ? 'tl' : 'tim'));
+  const isTL = p.role === 'team_leader';
   const fileRef = useRef();
   const shiftCodes = useMemo(() => Object.keys(shifts), [shifts]);
 
@@ -168,10 +113,19 @@ export default function UploadSchedule() {
 
   const Num = ({ n }) => <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-extrabold text-primary-content">{n}</span>;
 
+  const Tabs = () => isTL && (
+    <div class="mb-3 flex rounded-xl bg-base-300/60 p-1 text-sm font-bold" role="tablist">
+      <button role="tab" aria-selected={tab === 'tim'} class={`flex-1 rounded-lg py-2 ${tab === 'tim' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60'}`} onClick={() => setTab('tim')}>Jadwal tim ({info.employees.length})</button>
+      <button role="tab" aria-selected={tab === 'tl'} class={`flex-1 rounded-lg py-2 ${tab === 'tl' ? 'bg-base-100 text-primary shadow-sm' : 'text-base-content/60'}`} onClick={() => setTab('tl')}>Jadwal TL</button>
+    </div>
+  );
+  if (isTL && tab === 'tl') return <><Bar title="Upload jadwal" backTo="/menu" /><Page><Tabs /><TlTab /></Page></>;
+
   return (
     <>
       <Bar title="Upload jadwal" backTo="/menu" />
       <Page>
+        <Tabs />
         <div class="mb-3 text-sm text-base-content/60">{info.scope ? `Lingkup: ${info.scope}` : 'Lingkup: semua karyawan'} · {info.employees.length} karyawan</div>
 
         {info.open ? (

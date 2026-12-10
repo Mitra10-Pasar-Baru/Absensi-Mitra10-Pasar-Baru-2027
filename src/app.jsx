@@ -23,6 +23,7 @@ const LpDoor = lazy(() => import('./pages/LpDoor.jsx'));
 const Export = lazy(() => import('./pages/admin/Export.jsx'));
 import Menu from './pages/Menu.jsx';
 const UploadSchedule = lazy(() => import('./pages/UploadSchedule.jsx'));
+const TlRequestPage = lazy(() => import('./pages/TlSchedule.jsx'));
 const Employees = lazy(() => import('./pages/admin/Employees.jsx'));
 const EmployeeEdit = lazy(() => import('./pages/admin/Employees.jsx').then((m) => ({ default: m.EmployeeEdit })));
 const IdCards = lazy(() => import('./pages/admin/Employees.jsx').then((m) => ({ default: m.IdCards })));
@@ -41,6 +42,7 @@ const ROUTES = [
   ['/qr', MyQR],
   ['/jadwal', Schedule],
   ['/jadwal/upload', UploadSchedule, (p) => p.can_edit_schedule],
+  ['/jadwal-tl/:id', TlRequestPage, (p) => p.can_edit_schedule],
   ['/pengajuan', Requests],
   ['/pengajuan/baru', RequestForm],
   ['/pengajuan/:id', RequestDetail],
@@ -155,6 +157,10 @@ export default function App() {
     queryKey: ['approvals'], enabled: !!profile && lead(profile), refetchInterval: 60_000,
     queryFn: () => rpc('my_approvals'),
   });
+  const tlp = useQuery({
+    queryKey: ['tl-pending'], enabled: !!profile && lead(profile) && profile.role !== 'team_leader', refetchInterval: 60_000,
+    queryFn: () => rpc('tl_schedule_pending'),
+  });
 
   if (route.path.startsWith('/kiosk')) return configured ? <Suspense fallback={<Spinner />}><Kiosk query={route.query} /><Toaster /></Suspense> : <NotConfigured />;
   if (!configured) return <NotConfigured />;
@@ -183,7 +189,7 @@ export default function App() {
     if (m) { if (!allow || allow(profile)) { Page = C; params = m; } break; }
   }
   const wide = route.path.startsWith('/admin') || route.path === '/rekap' || route.path === '/tim' || route.path === '/lp';
-  const pending = appr.data ? appr.data.length : 0;
+  const pending = (appr.data ? appr.data.length : 0) + (tlp.data ? tlp.data.length : 0);
   const ctx = {
     profile, shifts: prof.data.shifts, pending,
     reloadProfile: () => qc.invalidateQueries({ queryKey: ['profile'] }),

@@ -16,7 +16,7 @@ select pg_temp.as_uid('00000000-0000-0000-0000-000000000005');
 select pg_temp.expect_fail($q$select schedule_upload_info()$q$);
 -- TL Kasir: lingkup = semua karyawan bagian Kasir (termasuk TL lain di bagian itu)
 select pg_temp.as_uid('00000000-0000-0000-0000-000000000004');
-select pg_temp.check('lingkup TL = bagiannya + mobile bawahannya', (select bool_and(x->>'department' in ('Kasir','Sales · MOBILE')) and bool_or(x->>'nik' = 'TL003')
+select pg_temp.check('lingkup TL = bagiannya + mobile bawahannya', (select bool_and(x->>'department' in ('Kasir','Sales · MOBILE')) and not bool_or(x->>'nik' like 'TL%')
   from jsonb_array_elements(schedule_upload_info()->'employees') x));
 select pg_temp.check('jendela tertutup bila bukan H-3..H+3', (schedule_upload_info()->>'open')::boolean = (schedule_upload_info()->>'in_window')::boolean);
 reset role;
@@ -48,6 +48,6 @@ select hr_save_employee(jsonb_build_object('nik','MOB1','name','Mobile milik TL5
 select hr_save_employee(jsonb_build_object('nik','MOB2','name','Mobile milik TL4','role','staff','department','Sales','zone','MOBILE','supervisor_id',:'tls4'));
 reset role;
 select pg_temp.check('TL5: staf zona 5 (walau atasan lain) + mobile bawahannya saja',
-  (select array_agg(nik order by nik) from employees where id in (select upload_scope_ids(:'tls5'))) = array['MOB1','SM5','TLS5']);
+  (select array_agg(nik order by nik) from employees where id in (select upload_scope_ids(:'tls5'))) = array['MOB1','SM5']);
 select pg_temp.check('TL4: mobile bawahannya saja (staf zona 5 tidak)',
-  (select array_agg(nik order by nik) from employees where id in (select upload_scope_ids(:'tls4'))) = array['MOB2','TLS4']);
+  (select array_agg(nik order by nik) from employees where id in (select upload_scope_ids(:'tls4'))) = array['MOB2']);

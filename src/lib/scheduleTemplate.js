@@ -14,7 +14,7 @@ const colL = (n) => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = St
 /**
  * Buat file Excel template. emps: [{id,nik,name,department,role_label}], have: {"empId|YYYY-MM-DD": code}
  */
-export async function buildTemplate({ month, me, scope, emps, have, shifts, settings, info }) {
+export async function buildTemplate({ month, me, scope, emps, have, shifts, settings, info, heading, extra = [] }) {
   const ExcelJS = await loadExcelJS();
   const wb = new ExcelJS.Workbook();
   const days = daysOfMonth(month);
@@ -26,7 +26,7 @@ export async function buildTemplate({ month, me, scope, emps, have, shifts, sett
   const fill = (c) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + c } });
 
   const ws = wb.addWorksheet(`Jadwal ${fmtMonth(month)}`.slice(0, 31), { views: [{ state: 'frozen', xSplit: 4, ySplit: 8, zoomScale: 90 }] });
-  ws.getCell('A1').value = `TEMPLATE JADWAL KERJA · ${fmtMonth(month).toUpperCase()}`;
+  ws.getCell('A1').value = heading || `TEMPLATE JADWAL KERJA · ${fmtMonth(month).toUpperCase()}`;
   ws.getCell('A1').font = { ...A, bold: true, size: 16, color: { argb: 'FF0B4EA2' } };
   ws.getCell('A2').value = `${me.role_label}: ${me.name} (${me.nik}) · ${scope || 'semua karyawan'} · ${emps.length} karyawan`;
   ws.getCell('A2').font = { ...A, size: 11 };
@@ -34,6 +34,7 @@ export async function buildTemplate({ month, me, scope, emps, have, shifts, sett
   ws.getCell('A3').font = { ...A, size: 10, color: { argb: 'FF5D6B7C' } };
   ws.getCell('A4').value = 'Kode: ' + codes.map((c) => `${c} ${shifts[c].name}${shifts[c].is_work && shifts[c].start_time ? ` ${hm(shifts[c].start_time)}–${hm(shifts[c].end_time)}` : ''}`).join(' · ');
   ws.getCell('A4').font = { ...A, size: 10, bold: true };
+  extra.slice(0, 2).forEach((line, i) => { const c = ws.getCell(5 + i, 1); c.value = line; c.font = { ...A, size: 10, bold: i === 0, color: { argb: i === 0 ? 'FFA86B00' : 'FF5D6B7C' } }; });
 
   const HR = 7, R0 = 9, D0 = 5, sumc = D0 + days.length;
   ['NIK', 'Nama', 'Bagian', 'Jabatan'].forEach((h, i) => { ws.getCell(HR, i + 1).value = h; ws.mergeCells(HR, i + 1, HR + 1, i + 1); });
@@ -149,3 +150,62 @@ export async function readXlsx(file) {
   });
   return Array.from(grid, (r) => r || []);
 }
+
+function csvSplit(line, sep) {
+  const out = []; let cur = '', q = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (q) { if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+    else if (c === '"') q = true; else if (c === sep) { out.push(cur); cur = ''; } else cur += c;
+  }
+  out.push(cur); return out.map((s) => s.trim());
+}
+
+// Baca tabel (dari CSV atau Excel) -> { rows: [{nik, name, days:{date:code}, errors:[], past:n}], fileErrors: [] }
+export function parseGrid(grid, info, month, shiftCodes) {
+  const hi = grid.findIndex((r) => r && r.some((c) => /^nik$/i.test(String(c || '').trim())));
+  if (hi < 0) return { rows: [], fileErrors: ['Kolom "NIK" tidak ditemukan. Pakai template dari tombol Download.'] };
+  const head = grid[hi].map((c) => String(c || '').trim());
+  const iNik = head.findIndex((h) => /^nik$/i.test(h));
+  const iName = head.findIndex((h) => /^nama$/i.test(h));
+  const days = daysOfMonth(month);
+  const cols = head.map((h) => {
+    if (/^\d{4}-\d{2}-\d{2}/.test(h)) return days.includes(h.slice(0, 10)) ? h.slice(0, 10) : 'luar';
+    if (/^\d{1,2}$/.test(h) && Number(h) >= 1 && Number(h) <= days.length) return days[Number(h) - 1];
+    return null;
+  });
+  const fileErrors = [];
+  if (cols.includes('luar')) fileErrors.push(`Ada kolom tanggal di luar ${fmtMonth(month)}; kolom itu diabaikan.`);
+  if (!cols.some((c) => c && c !== 'luar')) return { rows: [], fileErrors: ['Tidak ada kolom tanggal. Pakai template dari tombol Download.'] };
+  const scope = Object.fromEntries(info.employees.map((e) => [e.nik.toUpperCase(), e]));
+  const seen = new Set();
+  const rows = grid.slice(hi + 1).map((c) => {
+    c = c || [];
+    const nik = String(c[iNik] || '').trim();
+    if (!nik) return null;
+    const e = scope[nik.toUpperCase()];
+    const r = { nik: e ? e.nik : nik, name: e ? e.name : (c[iName] || '–'), dept: e && e.department, days: {}, errors: [], past: 0 };
+    if (!e) r.errors.push(`NIK ${nik} bukan karyawan yang jadwalnya bisa Anda isi`);
+    if (seen.has(nik.toUpperCase())) r.errors.push('NIK ini muncul lebih dari sekali');
+    seen.add(nik.toUpperCase());
+    cols.forEach((d, i) => {
+      if (!d || d === 'luar') return;
+      const v = String(c[i] || '').trim().toUpperCase();
+      if (!v) return;
+      if (!shiftCodes.includes(v)) { r.errors.push(`Tgl ${Number(d.slice(8))}: kode "${c[i]}" tidak dikenal`); return; }
+      if (d < info.today) { r.past++; return; }
+      r.days[d] = v;
+    });
+    return r;
+  }).filter(Boolean);
+  return { rows, fileErrors };
+}
+
+export function csvGrid(text) {
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim());
+  if (!lines.length) return [];
+  const first = lines.find((l) => /nik/i.test(l)) || lines[0];
+  const sep = (first.match(/;/g) || []).length >= (first.match(/,/g) || []).length ? ';' : ',';
+  return lines.map((l) => csvSplit(l, sep));
+}
+
