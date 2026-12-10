@@ -22,6 +22,7 @@ const LpPintu = lazy(() => import('./pages/LpPintu.jsx'));
 const LpDoor = lazy(() => import('./pages/LpDoor.jsx'));
 const Export = lazy(() => import('./pages/admin/Export.jsx'));
 import Menu from './pages/Menu.jsx';
+const UploadSchedule = lazy(() => import('./pages/UploadSchedule.jsx'));
 const Employees = lazy(() => import('./pages/admin/Employees.jsx'));
 const EmployeeEdit = lazy(() => import('./pages/admin/Employees.jsx').then((m) => ({ default: m.EmployeeEdit })));
 const IdCards = lazy(() => import('./pages/admin/Employees.jsx').then((m) => ({ default: m.IdCards })));
@@ -39,6 +40,7 @@ const ROUTES = [
   ['/', Home],
   ['/qr', MyQR],
   ['/jadwal', Schedule],
+  ['/jadwal/upload', UploadSchedule, (p) => p.can_edit_schedule],
   ['/pengajuan', Requests],
   ['/pengajuan/baru', RequestForm],
   ['/pengajuan/:id', RequestDetail],

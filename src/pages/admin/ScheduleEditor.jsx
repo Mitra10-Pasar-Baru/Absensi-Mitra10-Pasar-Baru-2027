@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { Save, Send, Copy, Eraser, Clock } from 'lucide-preact';
+import { Save, Send, Copy, Eraser, Clock, FileUp } from 'lucide-preact';
 import { useApp } from '../../app.jsx';
 import { supabase, rpc, select } from '../../lib/supabase.js';
 import { refresh } from '../../lib/query.js';
@@ -127,6 +127,7 @@ export default function ScheduleEditor() {
             </select>
           )}
           <span class="flex-1" />
+          <a class="btn btn-sm btn-soft" href="#/jadwal/upload"><FileUp size={16} /> Upload CSV</a>
           {p.is_admin && <button class="btn btn-sm btn-soft" onClick={copy} disabled={busy}><Copy size={16} /> Isi dari pola bulan lalu</button>}
           <button class="btn btn-sm btn-primary" onClick={save} disabled={busy || !nDirty}><Save size={16} /> Simpan{nDirty ? ` (${nDirty})` : ''}</button>
           {p.is_admin && <button class="btn btn-sm btn-success" onClick={publish} disabled={busy}><Send size={16} /> {published ? 'Terbitkan ulang' : 'Terbitkan'}</button>}

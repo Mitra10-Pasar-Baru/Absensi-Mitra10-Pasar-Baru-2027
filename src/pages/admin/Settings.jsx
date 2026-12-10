@@ -17,7 +17,7 @@ export default function Settings() {
 
   const saveSettings = async () => {
     try {
-      for (const x of settings) if (String(v[x.key]) !== x.value) {
+      for (const x of settings.filter((y) => y.key !== 'schedule_upload_trial_until')) if (String(v[x.key]) !== x.value) {
         await select(supabase.from('settings').update({ value: String(v[x.key]) }).eq('key', x.key));
       }
       toast('Pengaturan disimpan'); setVals(null); reload();
@@ -40,7 +40,7 @@ export default function Settings() {
         <Card>
           <b>Aturan absen & approval</b>
           <div class="grid gap-x-3 sm:grid-cols-2">
-            {settings.map((x) => (
+            {settings.filter((x) => x.key !== 'schedule_upload_trial_until').map((x) => (
               <Field label={x.label || x.key} id={`s-${x.key}`}>
                 <input id={`s-${x.key}`} type="number" min="0" class="input w-full" value={v[x.key]} onInput={(e) => setVals({ ...v, [x.key]: e.target.value })} />
               </Field>

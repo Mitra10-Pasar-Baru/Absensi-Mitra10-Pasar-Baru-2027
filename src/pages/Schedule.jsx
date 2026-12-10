@@ -17,8 +17,9 @@ export default function Schedule() {
   const end = days[days.length - 1];
 
   const [data, err, reload] = useData(['schedule', view, month], async () => {
-    const [months, sch, att, emps] = await Promise.all([
+    const [months, live, sch, att, emps] = await Promise.all([
       select(supabase.from('schedule_months').select('*').eq('month', month)),
+      select(supabase.from('schedule_live').select('employee_id').eq('month', month).eq('employee_id', p.id)),
       select(supabase.from('schedules').select('employee_id,work_date,shift_code').gte('work_date', month).lte('work_date', end)
         .match(view === 'saya' ? { employee_id: p.id } : {}).limit(5000)),
       view === 'saya'
@@ -31,7 +32,7 @@ export default function Schedule() {
     const cells = {}, mine = {};
     sch.forEach((s) => { cells[`${s.employee_id}|${s.work_date}`] = s.shift_code; if (s.employee_id === p.id) mine[s.work_date] = s.shift_code; });
     return {
-      published: months[0] && months[0].status === 'published', cells, mine,
+      published: (months[0] && months[0].status === 'published') || live.length > 0, cells, mine,
       attBy: Object.fromEntries(att.map((a) => [a.work_date, a])),
       team: p.is_admin ? emps : teamOf(emps, p),
     };
