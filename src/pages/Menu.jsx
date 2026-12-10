@@ -14,13 +14,13 @@ export default function Menu() {
     lead && ['#/rekap', BarChart3, 'Rekap absensi', 'Rekap bulanan per karyawan'],
     p.can_lp_report && ['#/lp', ShieldCheck, 'Rekap LP-PK', 'Absensi hari ini, kesesuaian jadwal, izin HP, dinas luar'],
     !p.is_admin && p.can_edit_schedule && ['#/admin/jadwal', CalendarRange, 'Susun jadwal tim', 'Isi jadwal anggota tim; diterbitkan Manager/HR'],
-    !p.is_admin && p.can_edit_schedule && ['#/jadwal/upload', FileUp, 'Upload jadwal (CSV)', 'Dibuka H-3 s/d H+3 dari tanggal 1; langsung berlaku'],
+    !p.is_admin && p.can_edit_schedule && ['#/jadwal/upload', FileUp, 'Upload jadwal', 'Dibuka H-3 s/d H+3 dari tanggal 1; langsung berlaku'],
   ].filter(Boolean);
   const admin = p.is_admin ? [
     p.can_export && ['#/admin/tarik', FileSpreadsheet, 'Tarik data absensi (Excel)', 'Harian, mingguan, bulanan, periode'],
     ['#/admin/karyawan', UserCog, 'Karyawan', 'Tambah karyawan, atasan, kode aktivasi, QR'],
     ['#/admin/jadwal', CalendarRange, 'Susun jadwal bulanan', 'Isi & terbitkan jadwal'],
-    ['#/jadwal/upload', FileUp, 'Upload jadwal (CSV)', 'Template, upload, mode uji coba'],
+    ['#/jadwal/upload', FileUp, 'Upload jadwal', 'Template, upload, mode uji coba'],
     ['#/admin/tablet', Tablet, 'Tablet pintu', 'Daftarkan tablet untuk scan'],
     p.can_audit && ['#/admin/audit', ScrollText, 'Audit log', 'Riwayat semua perubahan'],
     ['#/admin/pengaturan', Settings2, 'Pengaturan', 'Jam shift, toleransi telat'],

@@ -5,6 +5,7 @@ import { supabase, rpc, select } from '../lib/supabase.js';
 import { fmtDate, fmtMonth, daysOfMonth, addDays } from '../lib/fmt.js';
 import { Bar, Card, Badge, Spinner, ErrorBox, useData, Page, Shift, toast } from '../components/ui.jsx';
 import { refresh } from '../lib/query.js';
+import { buildTemplate, readXlsx } from '../lib/scheduleTemplate.js';
 
 // Upload jadwal lewat CSV. Dibuka H-3 s/d H+3 dari tanggal 1 untuk semua peran;
 // SM/HR/Manager bisa membuka sementara untuk uji coba. Hasil upload langsung berlaku.
@@ -41,17 +42,16 @@ function csvSplit(line, sep) {
   out.push(cur); return out.map((s) => s.trim());
 }
 
-// Baca CSV -> { rows: [{nik, name, days:{date:code}, errors:[], past:n}], fileErrors: [] }
-function parseCsv(text, info, month, shiftCodes) {
-  const lines = text.replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim());
-  if (lines.length < 2) return { rows: [], fileErrors: ['File kosong atau tidak ada baris karyawan.'] };
-  const sep = (lines[0].match(/;/g) || []).length >= (lines[0].match(/,/g) || []).length ? ';' : ',';
-  const head = csvSplit(lines[0], sep);
+// Baca tabel (dari CSV atau Excel) -> { rows: [{nik, name, days:{date:code}, errors:[], past:n}], fileErrors: [] }
+function parseGrid(grid, info, month, shiftCodes) {
+  const hi = grid.findIndex((r) => r && r.some((c) => /^nik$/i.test(String(c || '').trim())));
+  if (hi < 0) return { rows: [], fileErrors: ['Kolom "NIK" tidak ditemukan. Pakai template dari tombol Download.'] };
+  const head = grid[hi].map((c) => String(c || '').trim());
   const iNik = head.findIndex((h) => /^nik$/i.test(h));
-  if (iNik < 0) return { rows: [], fileErrors: ['Kolom "NIK" tidak ditemukan di baris pertama. Pakai template dari tombol Download.'] };
+  const iName = head.findIndex((h) => /^nama$/i.test(h));
   const days = daysOfMonth(month);
   const cols = head.map((h) => {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(h)) return days.includes(h) ? h : 'luar';
+    if (/^\d{4}-\d{2}-\d{2}/.test(h)) return days.includes(h.slice(0, 10)) ? h.slice(0, 10) : 'luar';
     if (/^\d{1,2}$/.test(h) && Number(h) >= 1 && Number(h) <= days.length) return days[Number(h) - 1];
     return null;
   });
@@ -60,18 +60,18 @@ function parseCsv(text, info, month, shiftCodes) {
   if (!cols.some((c) => c && c !== 'luar')) return { rows: [], fileErrors: ['Tidak ada kolom tanggal. Pakai template dari tombol Download.'] };
   const scope = Object.fromEntries(info.employees.map((e) => [e.nik.toUpperCase(), e]));
   const seen = new Set();
-  const rows = lines.slice(1).map((line) => {
-    const c = csvSplit(line, sep);
-    const nik = (c[iNik] || '').trim();
-    const e = scope[nik.toUpperCase()];
-    const r = { nik: e ? e.nik : nik, name: e ? e.name : (c[1] || '–'), dept: e && e.department, days: {}, errors: [], past: 0 };
+  const rows = grid.slice(hi + 1).map((c) => {
+    c = c || [];
+    const nik = String(c[iNik] || '').trim();
     if (!nik) return null;
-    if (!e) r.errors.push(`NIK ${nik} bukan karyawan di ${info.scope || 'lingkup Anda'}`);
+    const e = scope[nik.toUpperCase()];
+    const r = { nik: e ? e.nik : nik, name: e ? e.name : (c[iName] || '–'), dept: e && e.department, days: {}, errors: [], past: 0 };
+    if (!e) r.errors.push(`NIK ${nik} bukan karyawan yang jadwalnya bisa Anda isi`);
     if (seen.has(nik.toUpperCase())) r.errors.push('NIK ini muncul lebih dari sekali');
     seen.add(nik.toUpperCase());
     cols.forEach((d, i) => {
       if (!d || d === 'luar') return;
-      const v = (c[i] || '').trim().toUpperCase();
+      const v = String(c[i] || '').trim().toUpperCase();
       if (!v) return;
       if (!shiftCodes.includes(v)) { r.errors.push(`Tgl ${Number(d.slice(8))}: kode "${c[i]}" tidak dikenal`); return; }
       if (d < info.today) { r.past++; return; }
@@ -80,6 +80,14 @@ function parseCsv(text, info, month, shiftCodes) {
     return r;
   }).filter(Boolean);
   return { rows, fileErrors };
+}
+
+function csvGrid(text) {
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim());
+  if (!lines.length) return [];
+  const first = lines.find((l) => /nik/i.test(l)) || lines[0];
+  const sep = (first.match(/;/g) || []).length >= (first.match(/,/g) || []).length ? ';' : ',';
+  return lines.map((l) => csvSplit(l, sep));
 }
 
 export default function UploadSchedule() {
@@ -101,31 +109,35 @@ export default function UploadSchedule() {
   const opensIn = dayDiff(info.today, info.opens);
 
   const download = async () => {
-    const days = daysOfMonth(month);
-    const ids = info.employees.map((e) => e.id);
-    let have = [];
+    setBusy(true);
     try {
-      have = await select(supabase.from('schedules').select('employee_id,work_date,shift_code').in('employee_id', ids)
-        .gte('work_date', month).lte('work_date', days[days.length - 1]).limit(10000));
-    } catch { have = []; }
-    const by = {}; have.forEach((s) => { by[`${s.employee_id}|${s.work_date}`] = s.shift_code; });
-    const q = (s) => (/[;",\n]/.test(s) ? `"${String(s).replace(/"/g, '""')}"` : s);
-    const lines = [['NIK', 'Nama', 'Bagian', ...days].join(';')];
-    info.employees.forEach((e) => lines.push([q(e.nik), q(e.name), q(e.department || ''), ...days.map((d) => by[`${e.id}|${d}`] || '')].join(';')));
-    const blob = new Blob(['﻿' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `jadwal-${(info.scope || 'semua').replace(/[^\w]+/g, '-').toLowerCase()}-${month.slice(0, 7)}.csv`;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      const days = daysOfMonth(month);
+      const ids = info.employees.map((e) => e.id);
+      const [have, settings] = await Promise.all([
+        select(supabase.from('schedules').select('employee_id,work_date,shift_code').in('employee_id', ids)
+          .gte('work_date', month).lte('work_date', days[days.length - 1]).limit(10000)).catch(() => []),
+        select(supabase.from('settings').select('key,value')).catch(() => []),
+      ]);
+      const by = {}; have.forEach((x) => { by[`${x.employee_id}|${x.work_date}`] = x.shift_code; });
+      const blob = await buildTemplate({ month, me: p, scope: info.scope, emps: info.employees, have: by, shifts, settings, info });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Template jadwal ${fmtMonth(month)} - ${p.name}.xlsx`.replace(/[^\w .-]+/g, '');
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    } catch (e2) { toast(`Template gagal dibuat: ${e2.message}`, 'bad'); }
+    setBusy(false);
   };
 
   const onFile = async (e) => {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
-    if (f.size > 1_000_000) { toast('File terlalu besar (maks 1 MB).', 'bad'); return; }
+    if (f.size > 2_000_000) { toast('File terlalu besar (maks 2 MB).', 'bad'); return; }
     setFileName(f.name); setDone(null); setShowAll(false);
-    setParsed(parseCsv(await f.text(), info, month, shiftCodes));
+    try {
+      const grid = /\.xlsx$/i.test(f.name) ? await readXlsx(f) : csvGrid(await f.text());
+      setParsed(parseGrid(grid, info, month, shiftCodes));
+    } catch (e2) { toast(`File tidak bisa dibaca: ${e2.message}`, 'bad'); }
     e.target.value = '';
   };
 
@@ -190,18 +202,18 @@ export default function UploadSchedule() {
 
         <Card class="mb-3">
           <div class="flex items-center gap-2"><Num n={1} /><b>Download template {fmtMonth(month)}</b></div>
-          <p class="ml-8 mt-1 text-xs text-base-content/60">Berisi semua karyawan di lingkup Anda (dan jadwal yang sudah ada). Isi kode shift di Excel/Google Sheets, simpan sebagai CSV.</p>
-          <button class="btn btn-sm btn-outline btn-primary ml-8 mt-2" onClick={download}><Download size={16} /> Download template CSV</button>
+          <p class="ml-8 mt-1 text-xs text-base-content/60">Berisi semua karyawan di lingkup Anda (dan jadwal yang sudah ada). Berisi karyawan yang jadwalnya bisa Anda isi, ketentuan shift, dan pilihan kode (▼). Isi di Excel, simpan, lalu upload.</p>
+          <button class="btn btn-sm btn-outline btn-primary ml-8 mt-2" onClick={download} disabled={busy}>{busy ? <span class="loading loading-spinner loading-xs" /> : <Download size={16} />} Download template Excel</button>
           <div class="ml-8 mt-2 flex flex-wrap gap-1">{shiftCodes.map((c) => <span class="inline-flex items-center gap-1 text-xs"><Shift code={c} shifts={shifts} />{shifts[c].name}</span>)}</div>
         </Card>
 
         <Card class="mb-3">
-          <div class="flex items-center gap-2"><Num n={2} /><b>Upload file CSV</b></div>
-          <input ref={fileRef} type="file" accept=".csv,text/csv" class="hidden" onChange={onFile} />
+          <div class="flex items-center gap-2"><Num n={2} /><b>Upload file jadwal</b></div>
+          <input ref={fileRef} type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" onChange={onFile} />
           <button disabled={!info.open} onClick={() => fileRef.current && fileRef.current.click()}
             class="ml-8 mt-2 flex w-[calc(100%-2rem)] flex-col items-center rounded-xl border-2 border-dashed border-primary/40 bg-primary/5 p-4 text-primary disabled:cursor-not-allowed disabled:opacity-40">
-            <Upload size={24} /><b class="text-sm">{info.open ? 'Pilih file .csv' : 'Terkunci sampai upload dibuka'}</b>
-            <span class="text-xs text-base-content/60">maks 1 MB · hanya karyawan di lingkup Anda</span>
+            <Upload size={24} /><b class="text-sm">{info.open ? 'Pilih file Excel (.xlsx) atau CSV' : 'Terkunci sampai upload dibuka'}</b>
+            <span class="text-xs text-base-content/60">maks 2 MB · hanya karyawan di daftar template</span>
           </button>
         </Card>
 
@@ -215,7 +227,7 @@ export default function UploadSchedule() {
               <div class="rounded-box border border-base-300 p-2"><div class="text-2xl font-extrabold">{cells}</div><div class="text-xs text-base-content/60">hari terisi</div></div>
             </div>
             {past > 0 && <div class="mt-2 text-xs text-base-content/60">{past} isian untuk tanggal yang sudah lewat dilewati (absen yang sudah tercatat tidak berubah).</div>}
-            {bad.length > 0 && <div role="alert" class="alert alert-error alert-soft mt-2 text-sm"><AlertTriangle size={16} /><span>Baris yang salah tidak disimpan. Perbaiki di CSV lalu upload ulang, atau simpan baris yang benar dulu.</span></div>}
+            {bad.length > 0 && <div role="alert" class="alert alert-error alert-soft mt-2 text-sm"><AlertTriangle size={16} /><span>Baris yang salah tidak disimpan. Perbaiki di file lalu upload ulang, atau simpan baris yang benar dulu.</span></div>}
             <div class="mt-2 divide-y divide-base-200">
               {[...bad, ...good].slice(0, showAll ? 999 : 8).map((r) => (
                 <div class={`py-2 text-sm ${r.errors.length ? 'text-error' : ''}`}>
@@ -283,7 +295,7 @@ export function UploadReminder() {
           ? (left <= 0 ? <>Hari terakhir! Ditutup <b>hari ini pukul 23.59</b>.</> : left === 1 ? <>Besok hari terakhir (tutup {fmtDate(end, { day: 'numeric', month: 'short' })} 23.59).</> : <>Tutup {fmtDate(end, { day: 'numeric', month: 'short' })} pukul 23.59 · sisa {left} hari.</>)
           : <>Upload dibuka <b>{fmtDate(info.opens, { day: 'numeric', month: 'short' })} – {fmtDate(info.closes, { day: 'numeric', month: 'short' })}</b> ({toOpen} hari lagi). Di luar tanggal itu upload terkunci.</>}
       </div>
-      <div class="mt-1 text-xs font-bold text-primary">{info.open ? 'Upload jadwal sekarang →' : 'Download template CSV sekarang →'}</div>
+      <div class="mt-1 text-xs font-bold text-primary">{info.open ? 'Upload jadwal sekarang →' : 'Download template sekarang →'}</div>
     </a>
   );
 }
