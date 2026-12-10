@@ -117,6 +117,8 @@ const NotConfigured = () => (
 
 const SHIFT_ORDER = ['P', 'S', 'M', 'LB', 'L', 'C', 'SK', 'I'];
 
+const PROFIL_KEY = 'absensi-profil';
+
 export default function App() {
   const route = useRoute();
   const qc = useQueryClient();
@@ -125,7 +127,10 @@ export default function App() {
   useEffect(() => {
     if (!configured) return;
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => { setSession(s); if (!s) qc.clear(); });
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => {
+      setSession(s);
+      if (!s) { qc.clear(); try { localStorage.removeItem(PROFIL_KEY); } catch { /* abaikan */ } }
+    });
     return () => data.subscription.unsubscribe();
   }, []);
   const uid = session && session.user && session.user.id;
@@ -139,6 +144,13 @@ export default function App() {
     },
   });
   const profile = prof.data && prof.data.p;
+  // Ringkasan akun untuk banner akun di Sales Center (satu domain, dibaca dari localStorage).
+  useEffect(() => {
+    if (!profile || !uid) return;
+    try {
+      localStorage.setItem(PROFIL_KEY, JSON.stringify({ uid, nik: profile.nik, name: profile.name, role_label: profile.role_label, department: profile.department || '' }));
+    } catch { /* abaikan */ }
+  }, [profile && profile.id, uid]);
   const appr = useQuery({
     queryKey: ['approvals'], enabled: !!profile && lead(profile), refetchInterval: 60_000,
     queryFn: () => rpc('my_approvals'),
