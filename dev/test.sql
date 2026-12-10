@@ -91,7 +91,10 @@ select 'manager boleh scan', request_by_qr(:'rtoken')->>'decide_as';
 select pg_temp.login(4);
 select 'dewi pending', jsonb_array_length(my_approvals());
 select 'dewi scan', request_by_qr(:'rtoken')->>'code';
-select 'dewi approve', decide_request(:rid, true, 'oke', :'rtoken')->>'decided_via';
+select 'dewi tanpa kartu', pg_temp.expect_fail(format('select decide_request(%s, true, null, %L)', :rid, :'rtoken'));
+select 'dewi kartu orang lain', pg_temp.expect_fail(format('select decide_request(%s, true, null, null, %L)', :rid, 'M10-orang-lain'));
+select 'cek kartu salah', (check_my_card('M10-salah')->>'ok') = 'false';
+select 'dewi approve', decide_request(:rid, true, 'oke', :'rtoken', my_profile()->>'qr_token')->>'decided_via';
 select 'dewi tolak cuti dari daftar', decide_request(:rid2, false, 'ramai')->>'status';
 select pg_temp.login(5);
 select 'jadwal besok budi', shift_code from schedules where employee_id = :'st' and work_date = local_today()+1;
@@ -100,11 +103,11 @@ select 'requests budi', jsonb_array_length(my_requests());
 select submit_request('izin', local_today()+1, local_today()+1, 'Urusan') as rid3 \gset
 reset role; update requests set created_at = now() - interval '3 days' where id = :rid3;
 select pg_temp.login(3);
-select 'andi eskalasi', decide_request(:rid3, true)->>'status';
+select 'andi eskalasi', decide_request(:rid3, true, p_card => my_profile()->>'qr_token')->>'status';
 -- Koreksi absen Sari
 select pg_temp.login(6);
 select submit_request('koreksi_absen', local_today()-1, local_today()-1, 'Lupa scan', null, '07:00', '15:00') as rid4 \gset
-select pg_temp.login(4); select 'koreksi', decide_request(:rid4, true)->>'status';
+select pg_temp.login(4); select 'koreksi', decide_request(:rid4, true, p_card => my_profile()->>'qr_token')->>'status';
 -- Aturan approval 0002: Manager/HR tanpa approval
 select pg_temp.login(3);
 select submit_request('izin', local_today()+5, local_today()+5, 'Rapat cabang') as rm \gset
@@ -137,7 +140,7 @@ reset role; select 'jadwal belum berubah', count(*) from schedules where employe
 select pg_temp.login(4); select 'dewi tak bisa tahap 2', pg_temp.expect_fail(format('select decide_request(%s, true)', :rw));
 select pg_temp.login(3);
 select 'andi lihat tahap 2', count(*) from jsonb_array_elements(my_approvals()) e where (e->>'id')::bigint = :rw;
-select 'andi setujui akhir', decide_request(:rw, true)->>'status';
+select 'andi setujui akhir', decide_request(:rw, true, p_card => my_profile()->>'qr_token')->>'status';
 reset role; select 'jadwal izin budi', shift_code from schedules where employee_id = :'st' and work_date = local_today()+6;
 select pg_temp.login(6);
 select submit_request('cuti', local_today()+7, local_today()+7, 'Acara') as rw2 \gset
@@ -172,7 +175,7 @@ select pg_temp.login(6);
 select submit_request('izin', local_today()+11, local_today()+11, 'Antar anak') as rk \gset
 select pg_temp.login(9);
 select 'wati lihat approval', count(*) from jsonb_array_elements(my_approvals()) e where (e->>'id')::bigint = :rk;
-select 'wati setujui (dewi ada)', decide_request(:rk, true)->>'status';
+select 'wati setujui (dewi ada)', decide_request(:rk, true, p_card => my_profile()->>'qr_token')->>'status';
 select 'wati ubah jadwal sari', hr_set_schedules(jsonb_build_array(jsonb_build_object('employee_id',:'st2','work_date',local_today()+12,'shift_code','S')));
 select pg_temp.login(8);
 select 'rudi (gudang) tetap tidak boleh', jsonb_array_length(my_approvals());

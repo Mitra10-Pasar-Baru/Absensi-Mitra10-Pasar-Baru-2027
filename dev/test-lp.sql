@@ -43,7 +43,7 @@ select submit_request('dinas_luar', local_today(), null, 'ambil barang di gudang
 -- TL menyetujui izin HP Budi; jadwal tidak berubah
 select pg_temp.login(4);
 select pg_temp.check('masuk daftar approval TL', exists (select 1 from jsonb_array_elements(my_approvals()) a where (a->>'id')::bigint = :hp));
-select 'setujui hp', decide_request(:hp, true, 'oke')->>'status';
+select 'setujui hp', decide_request(:hp, true, 'oke', p_card => my_profile()->>'qr_token')->>'status';
 select pg_temp.check('jadwal budi tetap P', (select shift_code from schedules where employee_id = (select id from employees where nik='ST001') and work_date = local_today()) = 'P');
 
 -- LP-PK

@@ -55,7 +55,7 @@ select pg_temp.check('dinas Sari tertaut ke pengajuan menunggu', (select request
 -- Dinas luar dengan izin disetujui (Budi, izin dibuat & disetujui TL)
 select pg_temp.login(5);
 select submit_request('dinas_luar', local_today(), null, 'ke bank', null, '00:00', '23:58') as dl2 \gset
-select pg_temp.login(4); select decide_request(:dl2, true)->>'status';
+select pg_temp.login(4); select decide_request(:dl2, true, p_card => my_profile()->>'qr_token')->>'status';
 select pg_temp.lp();
 select lp_scan(:'qr_budi', 'dinas_luar') as r4 \gset
 select pg_temp.check('dinas luar disetujui', (:'r4'::jsonb)->>'verdict' = 'ok' and (:'r4'::jsonb)->'request'->>'status' = 'approved');

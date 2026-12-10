@@ -230,7 +230,7 @@ export function RequestInfo({ r }) {
         {r.delegate && <Row right={<>{r.delegate.name} · {fmtDateTime(r.delegate_at)}{r.delegate_via === 'scan' ? ' (scan QR)' : ''}</>}><span class="text-sm text-base-content/60">Disetujui wakil</span></Row>}
         {r.delegate_note && <Row right={r.delegate_note}><span class="text-sm text-base-content/60">Catatan wakil</span></Row>}
         {r.status === 'pending' && r.final_approver && <Row right={`${r.final_approver.name} · ${r.final_approver.role_label}`}><span class="text-sm text-base-content/60">Menunggu</span></Row>}
-        {r.decided_at && <Row right={r.decided_via === 'otomatis' ? 'Langsung berlaku' : <>{r.decider && r.decider.name} · {fmtDateTime(r.decided_at)}{r.decided_via === 'scan' ? ' (scan QR)' : ''}</>}><span class="text-sm text-base-content/60">Diputuskan</span></Row>}
+        {r.decided_at && <Row right={r.decided_via === 'otomatis' ? 'Langsung berlaku' : <>{r.decider && r.decider.name} · {fmtDateTime(r.decided_at)}{r.decided_via === 'scan' ? ' (scan QR)' : r.decided_via === 'kartu' ? ' (scan ID card)' : r.decided_via === 'jarak_jauh' ? ' (jarak jauh)' : ''}</>}><span class="text-sm text-base-content/60">Diputuskan</span></Row>}
         {r.note && <Row right={r.note}><span class="text-sm text-base-content/60">Catatan</span></Row>}
       </Card>
     </>

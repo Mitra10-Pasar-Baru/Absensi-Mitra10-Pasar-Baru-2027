@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { ScanLine, Check, X, ShieldCheck } from 'lucide-preact';
+import { ScanLine, Check, X, ShieldCheck, IdCard, CheckCircle2 } from 'lucide-preact';
 import { useApp } from '../app.jsx';
 import { supabase, rpc, select } from '../lib/supabase.js';
 import { go } from '../lib/router.js';
@@ -36,7 +36,7 @@ export default function Approvals() {
           </Card>
         )}
         <TlPendingList />
-        <p class="text-sm text-base-content/60">Cara utama: minta pemohon menunjukkan QR pengajuan di HP-nya lalu pindai. Bila Anda sedang di luar toko, buka pengajuan dari daftar di atas. Bila Team Leader berhalangan (libur, cuti, sakit, izin, atau belum merespons 2 jam), Team Leader lain bisa menyetujui sebagai wakil, lalu pengajuan tetap perlu persetujuan Manager. Manager, HR, dan Store Manager bisa memutuskan pengajuan siapa pun.</p>
+        <p class="text-sm text-base-content/60">Buka pengajuan dari daftar di atas atau pindai QR pengajuan di HP pemohon. Setujui wajib dikonfirmasi dengan scan ID card Anda sendiri (HR & Store Manager boleh jarak jauh). Bila Team Leader berhalangan (libur, cuti, sakit, izin, atau belum merespons 2 jam), Team Leader lain bisa menyetujui sebagai wakil, lalu pengajuan tetap perlu persetujuan Manager. Manager, HR, dan Store Manager bisa memutuskan pengajuan siapa pun.</p>
       </Page>
     </>
   );
@@ -97,23 +97,71 @@ function TeamImpact({ r }) {
 }
 
 export function ApprovalDetail({ params }) {
+  const { profile: p } = useApp();
   const [r, err, reload] = useData(['requests', 'one', params.id], () => rpc('get_request', { p_id: Number(params.id) }));
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [cardMsg, setCardMsg] = useState(null);
+  const [done, setDone] = useState(null);
   const scanToken = sessionStorage.getItem(`scan:${params.id}`);
+  const remoteOk = ['hr', 'store_manager'].includes(p.role);
 
-  const decide = async (approve) => {
+  const decide = async (approve, card = null) => {
     setBusy(true);
     try {
-      const res = await rpc('decide_request', { p_id: Number(params.id), p_approve: approve, p_note: note || null, p_scan_token: scanToken });
+      const res = await rpc('decide_request', { p_id: Number(params.id), p_approve: approve, p_note: note || null, p_scan_token: scanToken, p_card: card });
       sessionStorage.removeItem(`scan:${params.id}`);
       refresh('approvals', 'requests', 'schedule', 'impact');
+      if (approve && res.status !== 'pending') { setScanning(false); setDone(res); setBusy(false); return; }
       toast(!approve ? 'Ditolak. Pemohon akan melihat statusnya.'
-        : res.status === 'pending' ? `Disetujui sebagai wakil. Menunggu ${res.final_approver ? res.final_approver.name : 'Manager'}.`
-        : ['tukar_jadwal', 'cuti', 'sakit', 'izin'].includes(res.type) ? 'Disetujui. Jadwal sudah diperbarui.' : 'Disetujui.');
+        : `Disetujui sebagai wakil. Menunggu ${res.final_approver ? res.final_approver.name : 'Manager'}.`);
       go('/approval');
     } catch (e) { toast(e.message, 'bad'); setBusy(false); }
   };
+  const onCard = async (text) => {
+    if (busy) return;
+    setBusy(true); setCardMsg(null);
+    try {
+      const c = await rpc('check_my_card', { p_token: text });
+      if (!c.ok) {
+        setCardMsg(c.owner ? `Bukan ID card Anda. QR ini milik ${c.owner}. Pindai ID card atas nama ${p.name}.` : 'QR tidak dikenal. Pindai QR di ID card atas nama Anda.');
+        navigator.vibrate && navigator.vibrate([60, 60, 60]);
+        setTimeout(() => setBusy(false), 2000); return;
+      }
+      navigator.vibrate && navigator.vibrate(80);
+      setBusy(false); await decide(true, text);
+    } catch (e) { setCardMsg(e.message); setTimeout(() => setBusy(false), 2000); }
+  };
+  const approve = () => (r.decide_as === 'wakil' ? decide(true) : (setCardMsg(null), setScanning(true)));
+
+  if (done) return (
+    <>
+      <Bar title={done.code} backTo="/approval" />
+      <Page class="text-center">
+        <CheckCircle2 size={72} class="mx-auto mt-6 text-success" />
+        <h2 class="mt-2 text-xl font-extrabold text-success">Pengajuan disetujui</h2>
+        <p class="text-sm text-base-content/60">{done.employee && done.employee.name} · {REQ_LABEL[done.type]} · {reqSummary(done)}</p>
+        <Card class="mt-4 text-left text-sm text-base-content/70">
+          Disetujui <b class="text-base-content">{p.name}</b> ({p.role_label})<br />
+          {done.decided_via === 'kartu' ? 'Dikonfirmasi scan ID card' : done.decided_via === 'jarak_jauh' ? 'Disetujui jarak jauh (tanpa scan)' : 'Disetujui'} · {fmtDateTime(done.decided_at)}<br />Tercatat di log audit
+        </Card>
+        <a class="btn btn-primary mt-4 w-full" href="#/approval">Kembali ke daftar Approval</a>
+      </Page>
+    </>
+  );
+  if (scanning && r) return (
+    <>
+      <Bar title="Scan ID card Anda" />
+      <Page>
+        <Card class="mb-3 text-sm">Menyetujui: <b>{r.employee && r.employee.name}</b> · {REQ_LABEL[r.type]} · {reqSummary(r)}</Card>
+        <Scanner camera="environment" onScan={onCard} paused={busy} hint="Arahkan ke QR di ID card Anda" height={330} />
+        {cardMsg && <div role="alert" class="alert alert-error alert-soft mt-3 text-sm">{cardMsg}</div>}
+        <p class="mt-3 text-center text-sm text-base-content/60">Gunakan <b>ID card cetak milik Anda</b> (QR yang sama dengan absen di pintu karyawan). Persetujuan <b>belum</b> tersimpan sampai scan berhasil.</p>
+        <button class="btn btn-ghost mt-2 w-full" disabled={busy} onClick={() => { setScanning(false); setCardMsg(null); }}>Batal</button>
+      </Page>
+    </>
+  );
 
   return (
     <>
@@ -126,13 +174,18 @@ export function ApprovalDetail({ params }) {
           <TeamImpact r={r} />
           {r.can_decide ? (<>
             {r.decide_as === 'wakil' && <div role="alert" class="alert alert-warning alert-soft mb-3">Anda menyetujui sebagai wakil {r.approver && r.approver.name}. Setelah itu pengajuan tetap perlu persetujuan Manager sebelum berlaku.</div>}
-            <Field label="Catatan (opsional)" id="anote">
+            <Field label="Catatan (opsional, wajib bila menolak)" id="anote">
               <input id="anote" class="input w-full" value={note} onInput={(e) => setNote(e.target.value)} placeholder="Misal: oke, jangan lupa serah terima" />
             </Field>
+            {r.decide_as !== 'wakil' && <div class="mt-2 flex gap-2 rounded-xl bg-primary/10 p-2.5 text-xs text-primary"><IdCard size={16} class="shrink-0" /><span><b>Setujui perlu scan ID card Anda.</b> Setelah menekan Setujui, kamera terbuka. Pindai QR di ID card milik Anda sendiri, baru persetujuan tersimpan.</span></div>}
             <div class="mt-2 grid grid-cols-2 gap-3">
               <button class="btn btn-error" disabled={busy} onClick={() => decide(false)}><X size={18} /> Tolak</button>
-              <button class="btn btn-success" disabled={busy} onClick={() => decide(true)}><Check size={18} /> Setujui</button>
+              <button class="btn btn-success" disabled={busy} onClick={approve}><Check size={18} /> {r.decide_as === 'wakil' ? 'Setujui' : 'Setujui → scan ID card'}</button>
             </div>
+            {remoteOk && r.decide_as !== 'wakil' && (<>
+              <button class="btn btn-outline btn-primary mt-2 w-full border-dashed" disabled={busy} onClick={() => decide(true)}>Setujui jarak jauh (tanpa scan)</button>
+              <p class="mt-1 text-xs text-base-content/60">Khusus HR & Store Manager saat di luar toko / tidak membawa ID card. Tercatat di log audit sebagai "disetujui jarak jauh".</p>
+            </>)}
           </>) : r.status === 'pending'
             ? <Card>Pengajuan ini menunggu keputusan {r.final_approver ? r.final_approver.name : r.approver ? r.approver.name : 'atasan langsung'}.</Card>
             : <Card><span>Status: <StatusBadge status={r.status} /></span></Card>}
