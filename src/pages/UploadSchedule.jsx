@@ -277,7 +277,7 @@ export function UploadReminder() {
   const left = dayDiff(info.today, end);
   return (
     <a href="#/jadwal/upload" class={`mb-3 block rounded-box border border-l-4 p-3 text-sm ${info.open ? (left <= 1 ? 'border-error/40 border-l-error bg-error/10' : 'border-success/40 border-l-success bg-success/10') : 'border-warning/50 border-l-warning bg-warning/10'}`}>
-      <b class="flex items-center gap-1"><AlertTriangle size={16} /> {info.open ? `Upload jadwal ${fmtMonth(info.months[0])} dibuka` : `Siapkan jadwal ${fmtMonth(info.month)}`}</b>
+      <b class="flex items-center gap-1"><AlertTriangle size={16} /> {info.open ? (info.in_window ? `Upload jadwal ${fmtMonth(info.month)} dibuka` : 'Upload jadwal dibuka (uji coba)') : `Siapkan jadwal ${fmtMonth(info.month)}`}</b>
       <div class="mt-1">
         {info.open
           ? (left <= 0 ? <>Hari terakhir! Ditutup <b>hari ini pukul 23.59</b>.</> : left === 1 ? <>Besok hari terakhir (tutup {fmtDate(end, { day: 'numeric', month: 'short' })} 23.59).</> : <>Tutup {fmtDate(end, { day: 'numeric', month: 'short' })} pukul 23.59 · sisa {left} hari.</>)
