@@ -38,12 +38,12 @@ export function NotifCard() {
     setBusy(false); refresh();
   };
   return (
-    <div class={`alert ${wajib ? 'alert-warning' : 'alert-info'} alert-soft mb-3 flex-col items-stretch gap-2`}>
+    <div class={`mb-3 flex flex-col gap-2 rounded-box border p-3 ${wajib ? 'border-warning/50 bg-warning/10' : 'border-info/40 bg-info/10'}`}>
       <div class="flex items-start gap-2">
-        <BellRing size={20} class="mt-0.5 shrink-0" />
+        <BellRing size={20} class={`mt-0.5 shrink-0 ${wajib ? 'text-warning' : 'text-info'}`} />
         <div>
           <b>Aktifkan notifikasi di HP ini</b>
-          <div class="text-sm">{wajib
+          <div class="text-sm text-base-content/75">{wajib
             ? 'Pengajuan anggota tim langsung masuk ke HP Anda walau aplikasi tertutup. Wajib untuk yang menyetujui pengajuan.'
             : 'Dapat kabar saat pengajuan Anda disetujui atau ditolak, walau aplikasi tertutup.'}</div>
         </div>
