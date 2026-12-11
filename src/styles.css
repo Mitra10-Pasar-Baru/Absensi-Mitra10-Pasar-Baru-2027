@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Tablet pintu: dua kolom bila layar mendatar (atau lebar >= 1024), satu kolom di HP / tablet tegak. */
+@custom-variant duo (@media (orientation: landscape) and (min-width: 640px), (min-width: 1024px));
 @plugin "daisyui" {
   themes: mitra --default; /* selalu terang (latar putih), juga saat HP memakai mode gelap */
   /* Komponen yang tidak dipakai tidak ikut dimuat (CSS lebih ringan). */

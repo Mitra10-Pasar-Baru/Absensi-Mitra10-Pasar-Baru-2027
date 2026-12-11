@@ -146,7 +146,7 @@ function Recent({ tick, pending }) {
   const [srv] = useData(['lp', 'recent', tick], () => rpc('lp_recent_scans', { p_limit: 8 }), { refetchInterval: 30_000 });
   const list = srv ? [...(pending || []).slice().reverse(), ...srv].slice(0, 10) : null;
   return (
-    <div class="max-h-72 overflow-auto rounded-2xl bg-base-100 px-4 py-2 text-sm lg:max-h-none lg:min-h-0 lg:flex-1">
+    <div class="max-h-72 overflow-auto rounded-2xl bg-base-100 px-4 py-2 text-sm duo:max-h-none duo:min-h-0 duo:flex-1">
       <div class="py-1 text-xs font-bold tracking-wide text-base-content/60">SCAN TERAKHIR</div>
       {!list ? <Spinner /> : list.length ? list.map((s) => {
         const [l, c] = SCAN_TXT[s.kind] || [s.kind, ''];
@@ -499,8 +499,8 @@ export default function LpDoor() {
           </div>
         )}
       </header>
-      <main class="grid min-h-0 flex-1 gap-4 overflow-auto p-3 sm:p-4 lg:grid-cols-[minmax(340px,500px)_1fr] lg:overflow-hidden">
-        <section class="flex min-w-0 flex-col gap-3 lg:min-h-0">
+      <main class="grid min-h-0 flex-1 gap-4 overflow-auto p-3 sm:p-4 duo:grid-cols-[minmax(340px,500px)_1fr] duo:overflow-hidden">
+        <section class="flex min-w-0 flex-col gap-3 duo:min-h-0">
           <div class="relative">
             {visible && power !== 'tidur'
               ? <Scanner camera="user" onScan={onScan} hint="Arahkan QR karyawan ke kamera" height={210} fps={power === 'hemat' ? 4 : 15} />
@@ -523,7 +523,7 @@ export default function LpDoor() {
           <ResultCard r={result} />
           <Recent tick={tick} pending={pending} />
         </section>
-        <section class="flex min-w-0 flex-col gap-3 lg:min-h-0">
+        <section class="flex min-w-0 flex-col gap-3 duo:min-h-0">
           <div class="flex items-center gap-1 overflow-x-auto rounded-xl bg-base-300/60 p-1">
             {TABS.map(([k, l, I]) => {
               const cnt = k === 'absen' ? (fr ? `${fr.filter((r) => r.check_in).length}/${fr.filter((r) => r.is_work).length}` : null)
@@ -542,7 +542,7 @@ export default function LpDoor() {
               {depts.map((d) => <option value={d}>{d}</option>)}
             </select>
           </div>
-          <div class="pb-2 lg:min-h-0 lg:flex-1 lg:overflow-auto">
+          <div class="pb-2 duo:min-h-0 duo:flex-1 duo:overflow-auto">
             <ErrorBox error={err} onRetry={reload} />
             {tab === 'ist' && (exits ? <IstirahatTab exits={fx} /> : !err && <Spinner />)}
             {tab === 'absen' && (rows ? <AbsensiTab rows={fr} exits={fx} q="" /> : !err && <Spinner />)}
