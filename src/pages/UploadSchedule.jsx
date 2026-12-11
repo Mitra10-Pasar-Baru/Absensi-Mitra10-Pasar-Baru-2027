@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
-import { Download, Upload, Lock, CheckCircle2, AlertTriangle, FlaskConical } from 'lucide-preact';
+import { Download, Upload, FileText, Lock, CheckCircle2, AlertTriangle, FlaskConical } from 'lucide-preact';
 import { useApp } from '../app.jsx';
 import { supabase, rpc, select } from '../lib/supabase.js';
 import { fmtDate, fmtMonth, daysOfMonth, addDays } from '../lib/fmt.js';
@@ -52,27 +52,6 @@ export default function UploadSchedule() {
   const month = monthPick && info.months.includes(monthPick) ? monthPick : info.month;
   const closesIn = dayDiff(info.today, info.trial && !info.in_window ? info.trial_until : info.closes);
   const opensIn = dayDiff(info.today, info.opens);
-
-  const download = async () => {
-    setBusy(true);
-    try {
-      const days = daysOfMonth(month);
-      const ids = info.employees.map((e) => e.id);
-      const [have, settings] = await Promise.all([
-        select(supabase.from('schedules').select('employee_id,work_date,shift_code').in('employee_id', ids)
-          .gte('work_date', month).lte('work_date', days[days.length - 1]).limit(10000)).catch(() => []),
-        select(supabase.from('settings').select('key,value')).catch(() => []),
-      ]);
-      const by = {}; have.forEach((x) => { by[`${x.employee_id}|${x.work_date}`] = x.shift_code; });
-      const blob = await buildTemplate({ month, me: p, scope: info.scope, emps: info.employees, have: by, shifts, settings, info });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `Template jadwal ${fmtMonth(month)} - ${p.name}.xlsx`.replace(/[^\w .-]+/g, '');
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    } catch (e2) { toast(`Template gagal dibuat: ${e2.message}`, 'bad'); }
-    setBusy(false);
-  };
 
   const onFile = async (e) => {
     const f = e.target.files && e.target.files[0];
@@ -154,18 +133,17 @@ export default function UploadSchedule() {
           </Card>
         )}
 
-        <Card class="mb-3">
-          <div class="flex items-center gap-2"><Num n={1} /><b>Download template {fmtMonth(month)}</b></div>
-          <p class="ml-8 mt-1 text-xs text-base-content/60">Berisi semua karyawan di lingkup Anda (dan jadwal yang sudah ada). Berisi karyawan yang jadwalnya bisa Anda isi, ketentuan shift, dan pilihan kode (▼). Isi di Excel, simpan, lalu upload.</p>
-          <button class="btn btn-sm btn-outline btn-primary ml-8 mt-2" onClick={download} disabled={busy}>{busy ? <span class="loading loading-spinner loading-xs" /> : <Download size={16} />} Download template Excel</button>
-          <div class="ml-8 mt-2 flex flex-wrap gap-1">{shiftCodes.map((c) => <span class="inline-flex items-center gap-1 text-xs"><Shift code={c} shifts={shifts} />{shifts[c].name}</span>)}</div>
-        </Card>
+        <a href="#/admin/jadwal" class="mb-3 flex items-center gap-3 rounded-box border border-base-300 bg-base-100 p-3 text-sm">
+          <FileText size={22} class="shrink-0 text-primary" />
+          <span class="flex-1 text-base-content/70">Belum punya template? Download di <b class="text-base-content">Menu → Susun jadwal bulanan</b>.</span>
+          <b class="whitespace-nowrap text-xs text-primary">Buka →</b>
+        </a>
 
         <Card class="mb-3">
-          <div class="flex items-center gap-2"><Num n={2} /><b>Upload file jadwal</b></div>
+          <b>Upload file jadwal</b>
           <input ref={fileRef} type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" onChange={onFile} />
           <button disabled={!info.open} onClick={() => fileRef.current && fileRef.current.click()}
-            class="ml-8 mt-2 flex w-[calc(100%-2rem)] flex-col items-center rounded-xl border-2 border-dashed border-primary/40 bg-primary/5 p-4 text-primary disabled:cursor-not-allowed disabled:opacity-40">
+            class="mt-2 flex w-full flex-col items-center rounded-xl border-2 border-dashed border-primary/40 bg-primary/5 p-4 text-primary disabled:cursor-not-allowed disabled:opacity-40">
             <Upload size={24} /><b class="text-sm">{info.open ? 'Pilih file Excel (.xlsx) atau CSV' : 'Terkunci sampai upload dibuka'}</b>
             <span class="text-xs text-base-content/60">maks 2 MB · hanya karyawan di daftar template</span>
           </button>
@@ -232,6 +210,24 @@ export default function UploadSchedule() {
   );
 }
 
+// Download template Jadwal tim (dipakai di Susun jadwal bulanan).
+export async function downloadTeamTemplate({ month, p, info, shifts }) {
+  const days = daysOfMonth(month);
+  const ids = info.employees.map((e) => e.id);
+  const [have, settings] = await Promise.all([
+    select(supabase.from('schedules').select('employee_id,work_date,shift_code').in('employee_id', ids)
+      .gte('work_date', month).lte('work_date', days[days.length - 1]).limit(10000)).catch(() => []),
+    select(supabase.from('settings').select('key,value')).catch(() => []),
+  ]);
+  const by = {}; have.forEach((x) => { by[`${x.employee_id}|${x.work_date}`] = x.shift_code; });
+  const blob = await buildTemplate({ month, me: p, scope: info.scope, emps: info.employees, have: by, shifts, settings, info });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `Template jadwal ${fmtMonth(month)} - ${p.name}.xlsx`.replace(/[^\w .-]+/g, '');
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
 // Banner pengingat di Beranda (Team Leader & admin): muncul H-7 sampai upload ditutup.
 export function UploadReminder() {
   const { profile: p } = useApp();
@@ -242,7 +238,7 @@ export function UploadReminder() {
   const end = info.trial && !info.in_window ? info.trial_until : info.closes;
   const left = dayDiff(info.today, end);
   return (
-    <a href="#/jadwal/upload" class={`mb-3 block rounded-box border border-l-4 p-3 text-sm ${info.open ? (left <= 1 ? 'border-error/40 border-l-error bg-error/10' : 'border-success/40 border-l-success bg-success/10') : 'border-warning/50 border-l-warning bg-warning/10'}`}>
+    <a href={info.open ? '#/jadwal/upload' : '#/admin/jadwal'} class={`mb-3 block rounded-box border border-l-4 p-3 text-sm ${info.open ? (left <= 1 ? 'border-error/40 border-l-error bg-error/10' : 'border-success/40 border-l-success bg-success/10') : 'border-warning/50 border-l-warning bg-warning/10'}`}>
       <b class="flex items-center gap-1"><AlertTriangle size={16} /> {info.open ? (info.in_window ? `Upload jadwal ${fmtMonth(info.month)} dibuka` : 'Upload jadwal dibuka (uji coba)') : `Siapkan jadwal ${fmtMonth(info.month)}`}</b>
       <div class="mt-1">
         {info.open

@@ -1,9 +1,10 @@
 import { useState } from 'preact/hooks';
-import { Save, Send, Copy, Eraser, Clock, FileUp } from 'lucide-preact';
+import { Save, Send, Copy, Eraser, Clock, FileUp, Download, FileSpreadsheet } from 'lucide-preact';
 import { useApp } from '../../app.jsx';
 import { supabase, rpc, select } from '../../lib/supabase.js';
 import { refresh } from '../../lib/query.js';
-import { fmtMonth, fmtDateTime, daysOfMonth, monthStart, addMonths, bagian } from '../../lib/fmt.js';
+import { fmtMonth, fmtDateTime, fmtDate, daysOfMonth, monthStart, addMonths, bagian } from '../../lib/fmt.js';
+import { downloadTeamTemplate } from '../UploadSchedule.jsx';
 import { Bar, MonthPicker, Spinner, ErrorBox, Badge, Shift, useData, toast, Page, Sheet } from '../../components/ui.jsx';
 import ScheduleGrid from '../../components/ScheduleGrid.jsx';
 
@@ -24,6 +25,9 @@ export default function ScheduleEditor() {
   const lb = shifts.LB;
   const hm = (t) => (t ? t.slice(0, 5).replace(':', '.') : '–');
   const days = daysOfMonth(month);
+  const [tpl, setTpl] = useState(false);
+  const [tplBusy, setTplBusy] = useState(false);
+  const [info] = useData(['upload-info'], () => rpc('schedule_upload_info').catch(() => null), { staleTime: 0 });
 
   const [data, err, reload] = useData(['schedule', 'editor', month], async () => {
     const [all, sch, m, subs] = await Promise.all([
@@ -127,11 +131,21 @@ export default function ScheduleEditor() {
             </select>
           )}
           <span class="flex-1" />
-          <a class="btn btn-sm btn-soft" href="#/jadwal/upload"><FileUp size={16} /> Upload CSV</a>
           {p.is_admin && <button class="btn btn-sm btn-soft" onClick={copy} disabled={busy}><Copy size={16} /> Isi dari pola bulan lalu</button>}
           <button class="btn btn-sm btn-primary" onClick={save} disabled={busy || !nDirty}><Save size={16} /> Simpan{nDirty ? ` (${nDirty})` : ''}</button>
           {p.is_admin && <button class="btn btn-sm btn-success" onClick={publish} disabled={busy}><Send size={16} /> {published ? 'Terbitkan ulang' : 'Terbitkan'}</button>}
         </div>
+        {info && (
+          <div class="mb-3 rounded-box border-2 border-primary/60 bg-primary/5 p-3">
+            <div class="flex items-center gap-2"><FileSpreadsheet size={20} class="text-primary" /><b>Template jadwal {fmtMonth(month)}</b></div>
+            <p class="mt-1 text-xs text-base-content/60">Excel berisi {info.employees.length} karyawan lingkup Anda, jadwal yang sudah terisi, ketentuan shift, dan pilihan kode (▼). Bisa diunduh kapan saja.</p>
+            <div class="mt-2 flex flex-wrap gap-2">
+              <button class="btn btn-sm btn-primary" onClick={() => setTpl(true)}><Download size={16} /> Download template Excel</button>
+              <a class="btn btn-sm btn-outline btn-primary" href="#/jadwal/upload"><FileUp size={16} /> Upload jadwal</a>
+            </div>
+            <div class={`mt-1.5 text-xs ${info.open ? 'text-success' : 'text-warning'}`}>{info.open ? `Upload dibuka sampai ${fmtDate(info.trial && !info.in_window ? info.trial_until : info.closes, { day: 'numeric', month: 'short' })} 23.59` : `Upload dibuka ${fmtDate(info.opens, { day: 'numeric', month: 'short' })} – ${fmtDate(info.closes, { day: 'numeric', month: 'short' })} (H-3 s/d H+3)`}</div>
+          </div>
+        )}
         <div class="mb-3 flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Pilih shift lalu ketuk sel">
           <span class="mr-1 text-xs text-base-content/60">Pilih shift, lalu ketuk sel:</span>
           {Object.values(shifts).map((s) => (
@@ -156,6 +170,23 @@ export default function ScheduleEditor() {
           </div>
         </details>
         <p class="mt-2 text-xs text-base-content/50">Sel bergaris = belum disimpan. Jadwal draf hanya terlihat oleh Manager, HR, Store Manager, dan Team Leader untuk timnya. Setelah terbit, perubahan oleh karyawan harus lewat pengajuan dan approval atasan.</p>
+        {tpl && info && (
+          <Sheet title="Download template jadwal" onClose={() => setTpl(false)}>
+            <div class="grid grid-cols-[90px_1fr] gap-2 text-sm">
+              <span class="text-base-content/60">Bulan</span><b>{fmtMonth(month)}</b>
+              <span class="text-base-content/60">Lingkup</span><b>{info.scope} ({info.employees.length} karyawan)</b>
+              <span class="text-base-content/60">Isi awal</span><b>Jadwal yang sudah tersimpan</b>
+            </div>
+            <div class="mt-3 rounded-xl bg-base-200 p-3 text-xs text-base-content/70">Sheet 1: grid jadwal dengan pilihan kode (▼) dan hitungan per hari<br />Sheet 2: Ketentuan shift &amp; jam kerja</div>
+            <div class="mt-3 flex flex-wrap gap-1.5">{Object.values(shifts).map((x) => <span class="inline-flex items-center gap-1 text-xs"><Shift code={x.code} shifts={shifts} />{x.name}</span>)}</div>
+            <button class="btn btn-primary mt-4 w-full" disabled={tplBusy} onClick={async () => {
+              setTplBusy(true);
+              try { await downloadTeamTemplate({ month, p, info, shifts }); setTpl(false); } catch (e) { toast(`Template gagal dibuat: ${e.message}`, 'bad'); }
+              setTplBusy(false);
+            }}>{tplBusy ? <span class="loading loading-spinner loading-sm" /> : <Download size={18} />} Download Excel (.xlsx)</button>
+            <p class="mt-2 text-center text-xs text-base-content/60">Setelah diisi, upload lewat tombol <b>Upload jadwal</b> saat periode dibuka.</p>
+          </Sheet>
+        )}
         {ot && (
           <Sheet title="Jam shift Lembur" onClose={() => setOt(null)}>
             <p class="text-sm text-base-content/70">Berlaku untuk semua karyawan yang dijadwalkan LB, langsung berlaku dan tercatat di audit log. Absen yang sudah tercatat tidak berubah.</p>
