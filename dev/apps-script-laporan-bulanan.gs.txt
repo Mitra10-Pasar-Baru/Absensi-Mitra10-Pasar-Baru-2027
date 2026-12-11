@@ -1,0 +1,167 @@
+/**
+ * LAPORAN ABSENSI BULANAN – Mitra10 Pasar Baru
+ * Setiap tanggal 1 pukul 07.00 WIB: ambil data absensi bulan lalu dari aplikasi Absensi,
+ * susun file Excel (Ringkasan · Rekap Karyawan · Detail Harian · Matriks · Log · Izin HP & Dinas Luar),
+ * lalu kirim lewat email ke penerima yang terdaftar di database (report_settings).
+ *
+ * CARA PASANG (sekali saja, di proyek Apps Script "Jembatan Absensi" yang sudah ada):
+ *   1. Klik ＋ di samping "Files" → Script → beri nama: Laporan-Bulanan → tempel seluruh isi file ini → Simpan.
+ *   2. Pilih fungsi  pasangJadwalLaporan  di menu atas → Run → izinkan akses (Gmail, Drive, Spreadsheet).
+ *   3. (Opsional) Pilih fungsi  ujiKirimLaporan  → Run: mengirim email UJI berisi data bulan berjalan.
+ * Tidak perlu Deploy ulang. Jembatan WiFi tetap berjalan seperti biasa.
+ */
+
+const LAPORAN_URL = 'https://yxflpclvhoxjimeftmmr.supabase.co/functions/v1/laporan-bulanan';
+const LAPORAN_TOKEN = 'ISI_TOKEN_DARI_report_settings'; // rahasia: jangan dibagikan
+const LAPORAN_ADMIN = 'erik.wijaya@mitra10.com';                          // dikabari bila pengiriman gagal
+const TZ = 'Asia/Jakarta';
+
+/** Dipanggil pemicu waktu setiap tanggal 1. bulan (opsional): 'YYYY-MM'. */
+function kirimLaporanBulanan(bulan, uji) {
+  bulan = typeof bulan === 'string' ? bulan : null; // pemicu mengirim objek event, abaikan
+  try {
+    const res = UrlFetchApp.fetch(LAPORAN_URL + (bulan ? '?bulan=' + bulan : ''), {
+      headers: { 'x-token': LAPORAN_TOKEN }, muteHttpExceptions: true,
+    });
+    if (res.getResponseCode() !== 200) throw new Error('Server ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 300));
+    const r = JSON.parse(res.getContentText());
+    const file = buatExcelLaporan_(r);
+    MailApp.sendEmail({
+      to: r.recipients.join(','),
+      subject: (uji ? '[UJI] ' : '') + 'Laporan Absensi ' + r.bulan + ' – Mitra10 Pasar Baru',
+      htmlBody: isiEmailLaporan_(r, uji),
+      attachments: [file],
+      name: 'Absensi Mitra10 Pasar Baru',
+    });
+    console.log('Terkirim: ' + r.bulan + ' ke ' + r.recipients.join(', '));
+  } catch (e) {
+    MailApp.sendEmail(LAPORAN_ADMIN, 'GAGAL: Laporan Absensi Bulanan',
+      'Laporan absensi bulanan gagal dikirim.\n\nPenyebab: ' + (e && e.message ? e.message : e) +
+      '\n\nKirim ulang: buka Apps Script proyek Jembatan Absensi → pilih fungsi kirimUlangBulanLalu → Run.');
+    throw e;
+  }
+}
+
+/** Pasang pemicu tanggal 1 pukul 07.00 WIB (menghapus pemicu lama agar tidak dobel). */
+function pasangJadwalLaporan() {
+  ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === 'kirimLaporanBulanan').forEach((t) => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('kirimLaporanBulanan').timeBased().onMonthDay(1).atHour(7).inTimezone(TZ).create();
+  console.log('Jadwal terpasang: setiap tanggal 1 pukul 07.00 WIB.');
+}
+
+/** Uji: kirim data bulan berjalan dengan judul [UJI]. */
+function ujiKirimLaporan() { kirimLaporanBulanan(Utilities.formatDate(new Date(), TZ, 'yyyy-MM'), true); }
+
+/** Kirim ulang manual untuk bulan lalu (bila pengiriman otomatis gagal). */
+function kirimUlangBulanLalu() { kirimLaporanBulanan(); }
+
+// ---------------------------------------------------------------------------------------------
+
+function buatExcelLaporan_(r) {
+  const ss = SpreadsheetApp.create(r.filename);
+  ss.setSpreadsheetTimeZone(TZ);
+  try {
+    // Info
+    const info = ss.getSheets()[0];
+    info.setName('Info');
+    const rows = [
+      ['LAPORAN ABSENSI BULANAN – MITRA10 PASAR BARU', ''],
+      ['', ''],
+      ['Periode', r.bulan + ' (' + tgl_(r.from) + ' – ' + tgl_(r.to) + ')'],
+      ['Jumlah karyawan', r.karyawan],
+      ['Dikirim', Utilities.formatDate(new Date(), TZ, 'dd MMM yyyy HH:mm') + ' WIB (otomatis)'],
+      ['Toleransi terlambat (menit)', r.grace],
+      ['Batas istirahat (menit)', r.istirahat],
+      ['', ''],
+      ['Kode status', 'Arti'],
+      ['H', 'Hadir tepat waktu'], ['T', 'Hadir, terlambat lebih dari toleransi'], ['A', 'Tidak hadir tanpa approval'],
+      ['C', 'Cuti (disetujui)'], ['S', 'Sakit (disetujui)'], ['I', 'Izin (disetujui)'], ['L', 'Libur sesuai jadwal'],
+      ['M', 'Masuk saat libur / tanpa jadwal'], ['-', 'Belum ada jadwal'],
+    ];
+    info.getRange(1, 1, rows.length, 2).setValues(rows).setFontFamily('Arial').setFontSize(10);
+    info.getRange('A1').setFontSize(14).setFontWeight('bold').setFontColor('#0B4EA2');
+    info.getRange('A3:A7').setFontWeight('bold');
+    info.getRange('A9:B9').setFontWeight('bold').setBackground('#0B4EA2').setFontColor('#FFFFFF');
+    info.getRange('A10:A18').setFontWeight('bold').setHorizontalAlignment('center');
+    info.setColumnWidth(1, 230); info.setColumnWidth(2, 360);
+    trim_(info, rows.length, 2);
+
+    r.sheets.forEach((s) => tulisSheet_(ss, s));
+    SpreadsheetApp.flush();
+
+    const url = 'https://docs.google.com/spreadsheets/d/' + ss.getId() + '/export?format=xlsx';
+    return UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } })
+      .getBlob().setName(r.filename + '.xlsx');
+  } finally {
+    DriveApp.getFileById(ss.getId()).setTrashed(true); // file sementara dibuang
+  }
+}
+
+function tulisSheet_(ss, s) {
+  const sh = ss.insertSheet(s.name);
+  const ncol = s.header.length, nrow = s.rows.length + 1;
+  const dateCols = s.date || [];
+  const data = [s.header].concat(s.rows.map((row) => row.map((v, i) => (dateCols.indexOf(i + 1) >= 0 && v ? keTanggal_(v) : v))));
+  if (sh.getMaxColumns() < ncol) sh.insertColumnsAfter(sh.getMaxColumns(), ncol - sh.getMaxColumns());
+  if (sh.getMaxRows() < nrow) sh.insertRowsAfter(sh.getMaxRows(), nrow - sh.getMaxRows());
+  // NIK & Kode tetap teks (angka nol di depan tidak hilang)
+  s.header.forEach((h, i) => { if (h === 'NIK' || h === 'Kode') sh.getRange(1, i + 1, nrow, 1).setNumberFormat('@'); });
+  sh.getRange(1, 1, nrow, ncol).setValues(data).setFontFamily('Arial').setFontSize(10).setVerticalAlignment('middle');
+  sh.getRange(1, 1, 1, ncol).setBackground('#0B4EA2').setFontColor('#FFFFFF').setFontWeight('bold').setWrap(true).setHorizontalAlignment('center');
+  sh.setRowHeight(1, 40);
+  (s.widths || []).forEach((w, i) => sh.setColumnWidth(i + 1, Math.round(w * 7 + 8)));
+  if (nrow > 1) {
+    dateCols.forEach((c) => sh.getRange(2, c, nrow - 1, 1).setNumberFormat('dd/mm/yyyy'));
+    (s.pct || []).forEach((c) => sh.getRange(2, c, nrow - 1, 1).setNumberFormat('0.0%'));
+    const rules = [];
+    const merah = (rg) => [
+      SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('A').setBackground('#FDE8E8').setFontColor('#A61B1B').setBold(true).setRanges([rg]).build(),
+      SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('M').setBackground('#FDE8E8').setFontColor('#A61B1B').setBold(true).setRanges([rg]).build(),
+      SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('T').setBackground('#FFF4CC').setFontColor('#8A5A00').setBold(true).setRanges([rg]).build(),
+    ];
+    if (s.codeCol) rules.push.apply(rules, merah(sh.getRange(2, s.codeCol, nrow - 1, 1)));
+    if (s.codeRange) {
+      const rg = sh.getRange(2, s.codeRange[0], nrow - 1, s.codeRange[1] - s.codeRange[0] + 1);
+      rg.setHorizontalAlignment('center');
+      rules.push.apply(rules, merah(rg));
+      ['L', 'C', 'S', 'I'].forEach((k) => rules.push(SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(k).setBackground('#EEF1F5').setRanges([rg]).build()));
+    }
+    (s.redIfPositive || []).forEach((c) => rules.push(SpreadsheetApp.newConditionalFormatRule()
+      .whenNumberGreaterThan(0).setBackground('#FDE8E8').setRanges([sh.getRange(2, c, nrow - 1, 1)]).build()));
+    sh.setConditionalFormatRules(rules);
+    if (s.totalRow) sh.getRange(nrow, 1, 1, ncol).setFontWeight('bold').setBackground('#E6EFFB');
+    else sh.getRange(1, 1, nrow, ncol).createFilter();
+  }
+  sh.getRange(1, 1, nrow, ncol).setBorder(true, true, true, true, true, true, '#D5DCE6', SpreadsheetApp.BorderStyle.SOLID);
+  if (s.freeze) { sh.setFrozenRows(s.freeze[0]); sh.setFrozenColumns(s.freeze[1]); }
+  trim_(sh, nrow, ncol);
+}
+
+function isiEmailLaporan_(r, uji) {
+  const pct = (v) => (v === null || v === '' ? '-' : (Math.round(v * 1000) / 10).toString().replace('.', ',') + '%');
+  const td = 'style="padding:6px 10px;border:1px solid #D5DCE6;text-align:center"';
+  const tdl = 'style="padding:6px 10px;border:1px solid #D5DCE6"';
+  const body = r.ringkasan.map((b) => {
+    const tot = b.bagian === 'TOTAL', st = tot ? 'font-weight:bold;background:#E6EFFB' : '';
+    return '<tr style="' + st + '"><td ' + tdl + '>' + esc_(b.bagian) + '</td><td ' + td + '>' + b.karyawan + '</td><td ' + td + '>' + pct(b.persen) +
+      '</td><td ' + td + '>' + b.telat + '</td><td ' + td + '>' + b.alpa + '</td><td ' + td + '>' + b.csi + '</td><td ' + td + '>' + b.no + '</td></tr>';
+  }).join('');
+  const th = 'style="padding:6px 10px;border:1px solid #0B4EA2;background:#0B4EA2;color:#fff"';
+  return '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1c2230">' +
+    (uji ? '<p style="background:#FFF4CC;padding:8px 12px;border-radius:6px"><b>EMAIL UJI</b> – berisi data bulan berjalan (belum lengkap).</p>' : '') +
+    '<h2 style="color:#0B4EA2;margin:0 0 4px">Laporan Absensi ' + esc_(r.bulan) + '</h2>' +
+    '<div style="color:#5D6B7C;margin-bottom:14px">Mitra10 Pasar Baru · ' + tgl_(r.from) + ' – ' + tgl_(r.to) + ' · ' + r.karyawan + ' karyawan</div>' +
+    '<table style="border-collapse:collapse;font-size:13px"><tr><th ' + th + '>Bagian</th><th ' + th + '>Karyawan</th><th ' + th + '>% Kehadiran</th>' +
+    '<th ' + th + '>Terlambat (x)</th><th ' + th + '>Tidak hadir tanpa approval</th><th ' + th + '>Cuti/Sakit/Izin</th><th ' + th + '>Tidak sesuai jadwal (x)</th></tr>' +
+    body + '</table>' +
+    '<p>Rincian per karyawan, per hari, matriks kehadiran, log keluar-masuk, serta izin HP &amp; dinas luar ada di lampiran Excel <b>' + esc_(r.filename) + '.xlsx</b>.</p>' +
+    '<p style="color:#5D6B7C;font-size:12px">Email ini dikirim otomatis setiap tanggal 1 pukul 07.00 WIB oleh aplikasi Absensi Mitra10 Pasar Baru.</p></div>';
+}
+
+function keTanggal_(s) { return Utilities.parseDate(String(s).slice(0, 10), TZ, 'yyyy-MM-dd'); }
+function tgl_(s) { return Utilities.formatDate(keTanggal_(s), TZ, 'dd MMM yyyy'); }
+function esc_(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function trim_(sh, nrow, ncol) {
+  if (sh.getMaxRows() > nrow + 1) sh.deleteRows(nrow + 2, sh.getMaxRows() - nrow - 1);
+  if (sh.getMaxColumns() > ncol) sh.deleteColumns(ncol + 1, sh.getMaxColumns() - ncol);
+}

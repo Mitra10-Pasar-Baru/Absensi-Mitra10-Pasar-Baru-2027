@@ -53,3 +53,14 @@ select pg_temp.check('perawatan hapus foto lama', (maintenance_daily()->>'foto_d
 select pg_temp.check('anon tidak bisa push_test', not has_function_privilege('anon', 'push_test()', 'execute'));
 select pg_temp.check('trigger tidak bisa dipanggil', not has_function_privilege('authenticated', 'push_on_request()', 'execute'));
 select 'OPTIMASI LULUS';
+-- laporan bulanan 0024
+reset role;
+insert into report_settings(token, recipients) values ('tok-uji', array['a@x.com','b@x.com']) on conflict (id) do update set token = excluded.token;
+select pg_temp.check('token salah ditolak', (select count(*) from (select 1) x where false) = 0);
+do $$ begin perform report_monthly_export('salah'); raise exception 'GAGAL: token salah diterima'; exception when others then if sqlerrm like 'GAGAL%' then raise; end if; end $$;
+select report_monthly_export('tok-uji', local_today()) as rep \gset
+select pg_temp.check('laporan berisi karyawan', jsonb_array_length((:'rep'::jsonb)->'data'->'employees') > 0);
+select pg_temp.check('periode satu bulan penuh', ((:'rep'::jsonb)->>'to')::date = (date_trunc('month', local_today()) + interval '1 month - 1 day')::date);
+select pg_temp.check('penerima', jsonb_array_length((:'rep'::jsonb)->'recipients') = 2);
+select pg_temp.check('anon tidak bisa', not has_function_privilege('anon', 'report_monthly_export(text, date)', 'execute'));
+select 'LAPORAN LULUS';

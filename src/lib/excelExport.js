@@ -72,8 +72,9 @@ const gt0 = (bg) => ({ type: 'cellIs', operator: 'greaterThan', formulae: ['0'],
  * data: hasil rpc hr_export_absensi; parts: { ringkasan, rekap, detail, matriks, log }
  * Mengembalikan { blob, filename, sheets }.
  */
-export async function buildAbsensiXlsx(data, parts, filename) {
-  const ExcelJS = await loadExcelJS();
+// lib: pustaka ExcelJS yang sudah dimuat (dipakai Edge Function laporan bulanan); di browser dimuat dari CDN.
+export async function buildAbsensiXlsx(data, parts, filename, lib) {
+  const ExcelJS = lib || await loadExcelJS();
   const wb = new ExcelJS.Workbook();
   wb.creator = data.by || 'Absensi Mitra10 Pasar Baru';
   wb.created = new Date();
@@ -351,5 +352,5 @@ export async function buildAbsensiXlsx(data, parts, filename) {
   info.getCell('A32').font = { name: F, size: 9, italic: true, color: { argb: MUTED } };
 
   const buf = await wb.xlsx.writeBuffer();
-  return { blob: new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), buffer: buf, filename, sheets: wb.worksheets.map((w) => w.name) };
+  return { blob: typeof Blob !== 'undefined' ? new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }) : null, buffer: buf, filename, sheets: wb.worksheets.map((w) => w.name) };
 }
