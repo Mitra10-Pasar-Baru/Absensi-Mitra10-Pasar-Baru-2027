@@ -51,7 +51,7 @@ export const Busy = ({ busy, children }) => <>{busy && <Loader2 size={16} class=
 // Baris daftar (bisa berupa tautan)
 export function Row({ href, onClick, children, right, class: c = '' }) {
   const cls = `flex items-center justify-between gap-3 border-b border-base-300 py-2.5 last:border-0 ${c}`;
-  const inner = <><div class="min-w-0 flex-1">{children}</div>{right !== undefined && <div class="shrink-0 text-right">{right}</div>}</>;
+  const inner = <><div class="min-w-0 flex-1">{children}</div>{right !== undefined && <div class="min-w-0 max-w-[68%] text-right [overflow-wrap:anywhere]">{right}</div>}</>;
   if (href) return <a href={href} class={`${cls} hover:bg-base-200/60 -mx-1 px-1 rounded`}>{inner}</a>;
   if (onClick) return <button onClick={onClick} class={`${cls} w-full text-left`}>{inner}</button>;
   return <div class={cls}>{inner}</div>;

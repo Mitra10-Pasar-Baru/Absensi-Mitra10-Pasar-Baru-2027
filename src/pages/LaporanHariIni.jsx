@@ -26,12 +26,11 @@ function Person({ r, onKet }) {
     <div class="flex items-start gap-3 border-b border-base-200 py-2.5 last:border-0">
       <Avatar name={r.name} size={32} />
       <div class="min-w-0 flex-1">
-        <b class="text-sm">{r.name}</b>
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5"><b class="text-sm">{r.name}</b><span class={`badge badge-sm badge-soft h-auto whitespace-normal ${cls}`}>{lbl}</span></div>
         <div class="text-xs text-base-content/60">{r.bagian || '-'} · {r.shift} {r.start.replace(':', '.')}{r.cat === 'belum' ? ` · telat ${r.telat_now} mnt` : ''}</div>
         <div class={`text-xs ${r.reason === 'tanpa_ket' ? 'text-error' : r.reason ? 'text-secondary' : 'text-base-content/60'}`}>{sub}</div>
         {r.cat === 'belum' && onKet && <button class="link link-primary mt-0.5 text-xs font-semibold" onClick={() => onKet(r)}>{r.reason ? 'Ubah keterangan' : 'Beri keterangan'}</button>}
       </div>
-      <span class={`badge badge-sm badge-soft whitespace-nowrap ${cls}`}>{lbl}</span>
     </div>
   );
 }
@@ -42,12 +41,11 @@ function Swap({ s }) {
     <div class="flex items-start gap-3 border-b border-base-200 py-2.5 last:border-0">
       <Avatar name={s.name} size={32} />
       <div class="min-w-0 flex-1">
-        <b class="text-sm">{s.name}</b>
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5"><b class="text-sm">{s.name}</b><span class={`badge badge-sm badge-soft h-auto whitespace-normal ${ok ? 'badge-success' : 'badge-warning'}`}>{ok ? 'disetujui' : 'belum approval'}</span></div>
         <div class="text-xs text-base-content/60">{s.bagian || '-'} · <b class="text-base-content">{s.swap.from || '?'} → {s.swap.to}</b>{s.in ? ` · masuk ${s.in}` : ''}</div>
         {s.swap.reason && <div class="text-xs text-base-content/60">"{s.swap.reason}"</div>}
         {!ok && <div class="text-xs text-warning-content">Masih dihitung jadwal asli. Menunggu {s.swap.approver || 'atasan'}.</div>}
       </div>
-      <span class={`badge badge-sm badge-soft whitespace-nowrap ${ok ? 'badge-success' : 'badge-warning'}`}>{ok ? 'disetujui' : 'belum approval'}</span>
     </div>
   );
 }

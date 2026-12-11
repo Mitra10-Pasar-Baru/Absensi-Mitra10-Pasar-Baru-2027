@@ -51,9 +51,9 @@ function Clock() {
   const [now, setNow] = useState(new Date());
   useEffect(() => { const h = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(h); }, []);
   return (
-    <div class="text-right leading-tight">
-      <b class="font-mono text-2xl tabular-nums">{now.toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false })}</b>
-      <div class="text-xs opacity-85">{fmtDateLong(now)}</div>
+    <div class="shrink-0 text-right leading-tight">
+      <b class="font-mono text-xl tabular-nums sm:text-2xl">{now.toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false })}</b>
+      <div class="hidden text-xs opacity-85 sm:block">{fmtDateLong(now)}</div>
     </div>
   );
 }
@@ -146,7 +146,7 @@ function Recent({ tick, pending }) {
   const [srv] = useData(['lp', 'recent', tick], () => rpc('lp_recent_scans', { p_limit: 8 }), { refetchInterval: 30_000 });
   const list = srv ? [...(pending || []).slice().reverse(), ...srv].slice(0, 10) : null;
   return (
-    <div class="min-h-0 flex-1 overflow-auto rounded-2xl bg-base-100 px-4 py-2 text-sm">
+    <div class="max-h-72 overflow-auto rounded-2xl bg-base-100 px-4 py-2 text-sm lg:max-h-none lg:min-h-0 lg:flex-1">
       <div class="py-1 text-xs font-bold tracking-wide text-base-content/60">SCAN TERAKHIR</div>
       {!list ? <Spinner /> : list.length ? list.map((s) => {
         const [l, c] = SCAN_TXT[s.kind] || [s.kind, ''];
@@ -478,16 +478,16 @@ export default function LpDoor() {
         </button>
       )}
       <header class="noprint shrink-0">
-        <div class="flex h-16 items-center gap-4 bg-primary px-5 text-primary-content">
-          <span class="rounded-lg bg-white px-2.5 py-1 text-lg font-black text-primary">MITRA<span class="text-error">10</span></span>
-          <div class="leading-tight"><div class="text-[11px] tracking-[0.15em] opacity-85">PINTU KARYAWAN · PASAR BARU</div><b class="text-base">LP-PK · Scan &amp; Rekap</b></div>
+        <div class="flex h-16 items-center gap-2 bg-primary px-3 text-primary-content sm:gap-4 sm:px-5">
+          <span class="shrink-0 rounded-lg bg-white px-2 py-1 text-base font-black text-primary sm:px-2.5 sm:text-lg">MITRA<span class="text-error">10</span></span>
+          <div class="min-w-0 leading-tight"><div class="hidden text-[11px] tracking-[0.15em] opacity-85 md:block">PINTU KARYAWAN · PASAR BARU</div><b class="block truncate text-sm sm:text-base">LP-PK<span class="hidden sm:inline"> · Scan &amp; Rekap</span></b></div>
           <div class="ml-auto"><Clock /></div>
-          {pending.length > 0 && <span class="badge badge-sm badge-warning font-bold" title="Scan tersimpan di tablet, dikirim otomatis"><CloudUpload size={12} /> {pending.length} scan menunggu dikirim</span>}
-          <span class={`badge badge-sm font-bold ${online ? 'badge-success' : 'badge-error'}`} title={snapAt ? `Data tablet diperbarui ${fmtTime(new Date(snapAt))}` : 'Memuat data tablet…'}>{online ? <Wifi size={12} /> : <WifiOff size={12} />} {online ? 'Online' : 'Offline'}</span>
+          {pending.length > 0 && <span class="badge badge-sm badge-warning font-bold" title="Scan tersimpan di tablet, dikirim otomatis"><CloudUpload size={12} /> {pending.length}<span class="hidden md:inline"> scan menunggu dikirim</span></span>}
+          <span class={`badge badge-sm font-bold ${online ? 'badge-success' : 'badge-error'}`} title={snapAt ? `Data tablet diperbarui ${fmtTime(new Date(snapAt))}` : 'Memuat data tablet…'}>{online ? <Wifi size={12} /> : <WifiOff size={12} />}<span class="hidden sm:inline"> {online ? 'Online' : 'Offline'}</span></span>
           <button type="button" onClick={toggleSound} aria-pressed={soundOn} title={soundOn && !audioOk ? 'Ketuk layar sekali untuk mengaktifkan suara' : ''}
-            class={`btn btn-sm gap-1 rounded-full border-0 ${soundOn ? (audioOk ? 'bg-success text-success-content' : 'bg-warning text-warning-content') : 'bg-white/25 text-primary-content'}`}>
-            {soundOn ? <Volume2 size={14} /> : <VolumeX size={14} />}{soundOn ? (audioOk ? 'Suara aktif' : 'Ketuk untuk aktifkan suara') : 'Suara mati'}</button>
-          <a href="#/menu" class="btn btn-ghost btn-sm btn-square text-primary-content" aria-label="Menu"><IMenu size={20} /></a>
+            aria-label={soundOn ? (audioOk ? 'Suara aktif' : 'Ketuk untuk aktifkan suara') : 'Suara mati'} class={`btn btn-sm shrink-0 gap-1 rounded-full border-0 ${soundOn ? (audioOk ? 'bg-success text-success-content' : 'bg-warning text-warning-content') : 'bg-white/25 text-primary-content'}`}>
+            {soundOn ? <Volume2 size={14} /> : <VolumeX size={14} />}<span class="hidden md:inline">{soundOn ? (audioOk ? 'Suara aktif' : 'Ketuk untuk aktifkan suara') : 'Suara mati'}</span></button>
+          <a href="#/menu" class="btn btn-ghost btn-sm btn-square shrink-0 text-primary-content" aria-label="Menu"><IMenu size={20} /></a>
         </div>
         <div class="h-1.5" style="background: linear-gradient(90deg,#e2231a 0 33%,#ffcc00 33% 66%,#fff 66%)" />
         {notice && (
@@ -499,8 +499,8 @@ export default function LpDoor() {
           </div>
         )}
       </header>
-      <main class="grid min-h-0 flex-1 gap-4 overflow-auto p-4 md:grid-cols-[minmax(340px,500px)_1fr] md:overflow-hidden">
-        <section class="flex min-h-0 flex-col gap-3">
+      <main class="grid min-h-0 flex-1 gap-4 overflow-auto p-3 sm:p-4 lg:grid-cols-[minmax(340px,500px)_1fr] lg:overflow-hidden">
+        <section class="flex min-w-0 flex-col gap-3 lg:min-h-0">
           <div class="relative">
             {visible && power !== 'tidur'
               ? <Scanner camera="user" onScan={onScan} hint="Arahkan QR karyawan ke kamera" height={210} fps={power === 'hemat' ? 4 : 15} />
@@ -523,8 +523,8 @@ export default function LpDoor() {
           <ResultCard r={result} />
           <Recent tick={tick} pending={pending} />
         </section>
-        <section class="flex min-h-0 min-w-0 flex-col gap-3">
-          <div class="flex items-center gap-1 rounded-xl bg-base-300/60 p-1">
+        <section class="flex min-w-0 flex-col gap-3 lg:min-h-0">
+          <div class="flex items-center gap-1 overflow-x-auto rounded-xl bg-base-300/60 p-1">
             {TABS.map(([k, l, I]) => {
               const cnt = k === 'absen' ? (fr ? `${fr.filter((r) => r.check_in).length}/${fr.filter((r) => r.is_work).length}` : null)
                 : k === 'ist' ? fx.filter((x) => x.kind === 'istirahat' && !x.back_at).length
@@ -542,7 +542,7 @@ export default function LpDoor() {
               {depts.map((d) => <option value={d}>{d}</option>)}
             </select>
           </div>
-          <div class="min-h-0 flex-1 overflow-auto pb-2">
+          <div class="pb-2 lg:min-h-0 lg:flex-1 lg:overflow-auto">
             <ErrorBox error={err} onRetry={reload} />
             {tab === 'ist' && (exits ? <IstirahatTab exits={fx} /> : !err && <Spinner />)}
             {tab === 'absen' && (rows ? <AbsensiTab rows={fr} exits={fx} q="" /> : !err && <Spinner />)}

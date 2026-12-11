@@ -87,7 +87,9 @@ export default function BelumDatang({ query = {} }) {
                   <div class="flex items-start gap-3">
                     <Avatar name={m.name} size={36} />
                     <div class="min-w-0 flex-1">
-                      <b class="text-sm">{m.name}</b>
+                      <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5"><b class="text-sm">{m.name}</b>
+                        {m.reason ? <span class={`badge badge-sm badge-soft h-auto whitespace-normal ${KET[m.reason][2]}`}>{KET[m.reason][0].toLowerCase()}</span>
+                          : <span class={`badge badge-sm badge-soft h-auto whitespace-normal ${m.req_id ? 'badge-warning' : 'badge-error'}`}>{m.req_id ? 'pengajuan menunggu' : 'belum ada keterangan'}</span>}</div>
                       <div class="text-xs text-base-content/60">{m.bagian || '-'} · {m.shift} {m.start.replace(':', '.')} · telat {m.late} mnt</div>
                       {m.reason ? (
                         <div class="text-xs text-base-content/60">Keterangan {m.note_by} {jamTxt(m.note_at)}{m.note ? ` · "${m.note}"` : ''} · <button class="link link-primary font-semibold" onClick={() => setKet(m)}>Ubah</button></div>
@@ -95,8 +97,6 @@ export default function BelumDatang({ query = {} }) {
                         <div class="text-xs text-base-content/60">{m.req_id ? `Ada pengajuan ${(REQ_LABEL[m.req_type] || m.req_type).toLowerCase()}: menunggu persetujuan` : (m.last || 'Belum pernah absen')}</div>
                       )}
                     </div>
-                    {m.reason ? <span class={`badge badge-sm badge-soft whitespace-nowrap ${KET[m.reason][2]}`}>{KET[m.reason][0].toLowerCase()}</span>
-                      : <span class={`badge badge-sm badge-soft whitespace-nowrap ${m.req_id ? 'badge-warning' : 'badge-error'}`}>{m.req_id ? 'pengajuan menunggu' : 'belum ada keterangan'}</span>}
                   </div>
                   {!m.reason && (
                     <div class="mt-2 flex flex-wrap gap-1.5 pl-12">
