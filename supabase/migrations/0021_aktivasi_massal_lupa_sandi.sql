@@ -89,6 +89,7 @@ language sql stable security definer set search_path = public as $$
   select p_me.role in ('hr','store_manager')
       or exists (select 1 from employees e where e.id = r.employee_id and e.supervisor_id = p_me.id)
 $$;
+revoke execute on function pw_reset_can_(pw_reset_requests, employees) from public, anon, authenticated;
 
 create or replace function pw_reset_pending() returns jsonb
 language plpgsql stable security definer set search_path = public as $$
