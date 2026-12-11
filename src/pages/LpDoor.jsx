@@ -325,7 +325,7 @@ export default function LpDoor() {
   const fr = useMemo(() => (rows || []).filter((r) => !dept || r.department === dept), [rows, dept]);
   const fx = useMemo(() => (exits || []).filter((r) => !dept || r.department === dept), [exits, dept]);
 
-  // Pengumuman suara saat istirahat habis (tepat di batas, lalu diulang tiap 10 menit sampai kembali).
+  // Pengumuman suara saat istirahat habis (tepat di batas), lalu diulang 2x: lewat 10 dan 20 menit.
   const [soundOn, setSoundOn] = useState(() => { try { return localStorage.getItem('lp-suara') !== '0'; } catch { return true; } });
   const [audioOk, setAudioOk] = useState(isUnlocked());
   const [notice, setNotice] = useState(null);
@@ -340,7 +340,8 @@ export default function LpDoor() {
         if (x.kind !== 'istirahat' || x.back_at) continue;
         const lim = x.limit || 60, m = Math.floor((now - Date.parse(x.out_at)) / 60000);
         if (m < lim) continue;
-        const stage = Math.floor((m - lim) / 10);
+        // Pengumuman: saat istirahat habis, lalu diulang 2x saja (lewat 10 dan 20 menit).
+        const stage = Math.min(2, Math.floor((m - lim) / 10));
         if (told.current[x.id] !== undefined && told.current[x.id] >= stage) continue;
         if (soundRef.current && !isUnlocked()) continue; // tunggu layar disentuh sekali agar suara bisa diputar
         const first = told.current[x.id] === undefined;
