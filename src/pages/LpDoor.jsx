@@ -181,76 +181,57 @@ const STAT_F = {
   tidak: ['Tidak hadir', (r) => r.status === 'tidak_hadir'],
 };
 
+// Tab Absensi: daftar semua karyawan hari ini; chip di atas daftar menyaring.
+const ABS_F = {
+  semua: ['Semua', () => true],
+  hadir: ['Hadir', (r) => !!r.check_in],
+  terlambat: ['Terlambat', (r) => r.status === 'terlambat'],
+  tidak: ['Tidak hadir', (r) => r.status === 'tidak_hadir'],
+  belum: ['Belum datang', (r) => r.is_work && !r.check_in && r.status !== 'tidak_hadir'],
+  pulang: ['Sudah pulang', (r) => !!r.check_out],
+};
+const ORDER = { terlambat: 0, tidak_hadir: 1, sesuai: 2, belum_mulai: 3, masuk_saat_libur: 0, masuk_tanpa_jadwal: 0, libur: 5, tanpa_jadwal: 6 };
+
 function AbsensiTab({ rows, exits, q }) {
-  const [f, setF] = useState(null);
-  const kerja = rows.filter((r) => r.is_work);
-  const hadir = rows.filter(STAT_F.hadir[1]).length;
-  const telat = rows.filter(STAT_F.terlambat[1]).length;
-  const absen = rows.filter(STAT_F.tidak[1]).length;
-  const list = (exits || []).filter((x) => !q || `${x.name} ${x.nik} ${x.department || ''}`.toLowerCase().includes(q));
-  const nIst = (exits || []).filter((x) => x.kind === 'istirahat' && !x.back_at).length;
-  const nDl = (exits || []).filter((x) => x.kind === 'dinas_luar' && !x.back_at).length;
-  const tog = (k) => setF(f === k ? null : k);
-  const card = (k, label, value, tone) => (
-    <button type="button" onClick={() => tog(k)} aria-pressed={f === k}
-      class={`rounded-xl border-2 px-4 py-3 text-left transition ${f === k ? 'border-primary bg-primary/5' : 'border-transparent bg-base-100 hover:border-base-300'}`}>
-      <div class="flex items-center justify-between text-xs text-base-content/60"><span>{label}</span><span class="text-primary">{f === k ? 'tutup ✕' : 'lihat ›'}</span></div>
-      <b class={`text-3xl ${tone}`}>{value}</b>
-    </button>
-  );
-  const people = f ? rows.filter(STAT_F[f][1]).filter((r) => !q || `${r.name} ${r.nik} ${r.department || ''}`.toLowerCase().includes(q)) : [];
+  const [f, setF] = useState('semua');
+  const out = {}; (exits || []).forEach((x) => { if (!x.back_at) out[x.nik] = x; });
+  const people = rows.filter(ABS_F[f][1]).filter((r) => !q || `${r.name} ${r.nik} ${r.department || ''}`.toLowerCase().includes(q))
+    .sort((x, y) => (ORDER[x.status] ?? 4) - (ORDER[y.status] ?? 4) || x.name.localeCompare(y.name));
+  const tone = { terlambat: 'text-error', tidak: 'text-error' };
+  const status = (r) => {
+    const x = out[r.nik];
+    if (x) return x.kind === 'istirahat' ? ['Sedang istirahat', 'badge-warning'] : ['Dinas luar', 'badge-info'];
+    if (r.check_out) return ['Pulang', 'badge-info'];
+    if (r.is_work && !r.check_in && r.status !== 'tidak_hadir') return ['Belum datang', 'badge-neutral'];
+    const [l, k] = ST[r.status] || [r.status, 'badge-neutral'];
+    return [`${l}${r.late > 0 ? ` ${r.late} mnt` : ''}`, k];
+  };
   return (<>
-    <div class="mb-3 grid grid-cols-3 gap-2">
-      {card('hadir', 'Hadir / terjadwal', <>{hadir}<span class="text-lg text-base-content/50">/{kerja.length}</span></>, '')}
-      {card('terlambat', 'Terlambat', telat, telat ? 'text-warning' : '')}
-      {card('tidak', 'Tidak hadir', absen, absen ? 'text-error' : '')}
-    </div>
-    {f ? (
-      <div class="rounded-2xl bg-base-100 px-4 pb-2 text-sm">
-        <div class="flex flex-wrap items-center gap-2 py-3">
-          <b class="text-base">{STAT_F[f][0]}</b>
-          <span class="badge badge-soft badge-primary badge-sm font-bold">{people.length} orang</span>
-          <button type="button" class="btn btn-ghost btn-xs ml-auto" onClick={() => setF(null)}>✕ Kembali ke istirahat &amp; keluar</button>
-        </div>
-        <div class="grid grid-cols-[1.8fr_1.3fr_1.3fr_1.4fr] gap-2 border-b border-base-300 pb-2 text-xs font-bold text-base-content/60">
-          <span>NAMA KARYAWAN</span><span>SHIFT</span><span>MASUK – PULANG</span><span>STATUS</span>
-        </div>
-        {people.length ? people.map((r) => {
-          const [l, k] = ST[r.status] || [r.status, 'badge-neutral'];
-          return (
-            <div class="grid grid-cols-[1.8fr_1.3fr_1.3fr_1.4fr] items-center gap-2 border-b border-base-200 py-2 last:border-0">
-              <span class="min-w-0"><b class="block truncate">{r.name}</b><span class="text-xs text-base-content/50">{r.department || '–'}</span></span>
-              <span class="text-xs">{shiftText(r)}</span>
-              <span>{r.check_in ? `${fmtTime(r.check_in)} – ${r.check_out ? fmtTime(r.check_out) : '…'}` : '–'}</span>
-              <span><span class={`badge badge-soft h-auto whitespace-normal py-1 text-left font-bold ${k}`}>{l}{r.late > 0 ? ` ${r.late} mnt` : ''}</span></span>
-            </div>
-          );
-        }) : <p class="py-6 text-center text-base-content/50">Tidak ada karyawan.</p>}
-      </div>
-    ) : (
-    <div class="rounded-2xl bg-base-100 px-4 pb-2 text-sm">
-      <div class="flex flex-wrap items-center gap-2 py-3">
-        <b class="text-base">Karyawan istirahat &amp; keluar</b>
-        <span class="badge badge-soft badge-warning badge-sm font-bold">{nIst} istirahat</span>
-        <span class="badge badge-soft badge-info badge-sm font-bold">{nDl} dinas luar</span>
-        <span class="ml-auto text-xs text-base-content/50">Yang sedang di luar di atas</span>
-      </div>
-      <div class="grid grid-cols-[1.8fr_0.9fr_1.3fr_2.5fr] gap-2 border-b border-base-300 pb-2 text-xs font-bold text-base-content/60">
-        <span>NAMA KARYAWAN</span><span>SHIFT</span><span>JAM SCAN</span><span>STATUS</span>
-      </div>
-      {list.length ? list.map((x) => {
-        const [l, k] = (EXIT_ST[x.status] || (() => [x.status, 'badge-neutral']))(x);
+    <div class="mb-2 flex flex-wrap gap-1.5">
+      {Object.entries(ABS_F).map(([k, [l, fn]]) => {
+        const n = rows.filter(fn).length;
         return (
-          <div class="grid grid-cols-[1.8fr_0.9fr_1.3fr_2.5fr] items-center gap-2 border-b border-base-200 py-2 last:border-0">
-            <span class="min-w-0"><b class="block truncate">{x.name}</b><span class="text-xs text-base-content/50">{x.department || '–'}</span></span>
-            <span>{x.shift || '–'}</span>
-            <span>{x.back_at ? `${fmtTime(x.out_at)} → ${fmtTime(x.back_at)}` : `${fmtTime(x.out_at)} keluar`}</span>
+          <button type="button" onClick={() => setF(k)} class={`inline-flex items-center gap-1 rounded-full border-[1.5px] px-2.5 py-1 text-xs font-semibold ${f === k ? 'border-primary bg-primary/10 text-primary' : 'border-base-300 bg-base-100'}`}>
+            {l} <b class={`text-sm ${f !== k && n ? tone[k] || '' : ''}`}>{n}</b></button>
+        );
+      })}
+    </div>
+    <div class="rounded-2xl bg-base-100 px-4 pb-2 text-sm">
+      <div class="grid grid-cols-[1.8fr_1.3fr_1.2fr_1.4fr] gap-2 border-b border-base-300 py-2 text-xs font-bold text-base-content/60">
+        <span>NAMA KARYAWAN</span><span>SHIFT</span><span>MASUK – PULANG</span><span>STATUS</span>
+      </div>
+      {people.length ? people.map((r) => {
+        const [l, k] = status(r);
+        return (
+          <div class="grid grid-cols-[1.8fr_1.3fr_1.2fr_1.4fr] items-center gap-2 border-b border-base-200 py-1.5 last:border-0">
+            <span class="min-w-0"><b class="block truncate">{r.name}</b><span class="text-xs text-base-content/50">{r.department || '–'}</span></span>
+            <span class="text-xs">{shiftText(r)}</span>
+            <span>{r.check_in ? `${fmtTime(r.check_in)} – ${r.check_out ? fmtTime(r.check_out) : '…'}` : '–'}</span>
             <span><span class={`badge badge-soft h-auto whitespace-normal py-1 text-left font-bold ${k}`}>{l}</span></span>
           </div>
         );
-      }) : <p class="py-6 text-center text-base-content/50">Belum ada karyawan yang istirahat atau keluar hari ini.</p>}
+      }) : <p class="py-6 text-center text-base-content/50">Tidak ada karyawan.</p>}
     </div>
-    )}
   </>);
 }
 
@@ -267,15 +248,13 @@ function IstirahatTab({ exits }) {
   const late = out.filter((x) => mins(x) > lim(x)).length;
   const limit = ist.length ? lim(ist[0]) : 60;
   const cols = 'grid grid-cols-[1.7fr_0.8fr_1.2fr_2.2fr] items-center gap-2';
-  const card = (label, v, tone, hint) => (
-    <div class="rounded-xl bg-base-100 px-4 py-3"><div class="text-xs text-base-content/60">{label}</div><b class={`text-3xl ${tone}`}>{v}</b><div class="text-[11px] text-base-content/50">{hint}</div></div>
-  );
   const Who = ({ x }) => <span class="min-w-0"><b class="block truncate">{x.name}</b><span class="text-xs text-base-content/50">{x.department || '–'}</span></span>;
   return (<>
-    <div class="mb-3 grid grid-cols-3 gap-2">
-      {card('Sedang istirahat', out.length, out.length ? 'text-warning' : '', `batas ${limit} menit`)}
-      {card('Lewat batas', late, late ? 'text-error' : '', 'masih di luar')}
-      {card('Sudah kembali', back.length, back.length ? 'text-success' : '', 'hari ini')}
+    <div class="mb-2 flex flex-wrap items-center gap-1.5 text-xs font-semibold">
+      <span class="rounded-full border-[1.5px] border-base-300 bg-base-100 px-2.5 py-1">Sedang istirahat <b class={`text-sm ${out.length ? 'text-warning' : ''}`}>{out.length}</b></span>
+      <span class="rounded-full border-[1.5px] border-base-300 bg-base-100 px-2.5 py-1">Lewat batas <b class={`text-sm ${late ? 'text-error' : ''}`}>{late}</b></span>
+      <span class="rounded-full border-[1.5px] border-base-300 bg-base-100 px-2.5 py-1">Sudah kembali <b class={`text-sm ${back.length ? 'text-success' : ''}`}>{back.length}</b></span>
+      <span class="ml-1 font-normal text-base-content/50">batas {limit} menit</span>
     </div>
     <div class="rounded-2xl bg-base-100 px-4 pb-2 text-sm">
       <div class="flex items-center gap-2 py-3"><b class="text-base">Sedang istirahat</b><span class="ml-auto text-xs text-base-content/50">Paling lama di atas · diperbarui tiap menit</span></div>
@@ -305,7 +284,7 @@ function IstirahatTab({ exits }) {
   </>);
 }
 
-const TABS = [['absen', 'Absensi', ClipboardCheck], ['ist', 'Istirahat', Coffee], ['jadwal', 'Kesesuaian jadwal', CalendarCheck], ['hp', 'Izin HP', Smartphone], ['luar', 'Dinas luar', DoorOpen]];
+const TABS = [['absen', 'Absensi', ClipboardCheck], ['ist', 'Istirahat', Coffee], ['jadwal', 'Jadwal', CalendarCheck], ['hp', 'Izin HP', Smartphone], ['luar', 'Dinas luar', DoorOpen]];
 
 // Hemat daya tablet: 30 dtk tanpa scan -> baca kamera 4x/dtk (normal 15x);
 // 5 menit tanpa scan/sentuhan -> kamera mati, layar meredup, ketuk untuk scan lagi.
@@ -531,17 +510,21 @@ export default function LpDoor() {
           <Recent tick={tick} pending={pending} />
         </section>
         <section class="flex min-h-0 min-w-0 flex-col gap-3">
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-1 rounded-xl bg-base-300/60 p-1">
             {TABS.map(([k, l, I]) => {
-              const nIst = k === 'ist' ? fx.filter((x) => x.kind === 'istirahat' && !x.back_at).length : 0;
-              const on = tab === k ? (k === 'ist' ? 'border-0 bg-warning text-warning-content' : 'btn-primary') : 'border-0 bg-base-100';
+              const cnt = k === 'absen' ? (fr ? `${fr.filter((r) => r.check_in).length}/${fr.filter((r) => r.is_work).length}` : null)
+                : k === 'ist' ? fx.filter((x) => x.kind === 'istirahat' && !x.back_at).length
+                : k === 'jadwal' ? (fr ? fr.filter((r) => ['terlambat', 'tidak_hadir', 'masuk_saat_libur', 'masuk_tanpa_jadwal'].includes(r.status)).length : null)
+                : k === 'luar' ? fx.filter((x) => x.kind === 'dinas_luar' && !x.back_at).length : null;
+              const warn = k === 'jadwal' && cnt ? 'bg-error/15 text-error' : k === 'ist' && cnt ? 'bg-warning/20 text-warning-content' : 'bg-base-100';
+              const on = tab === k ? (k === 'ist' ? 'bg-warning text-warning-content shadow' : 'bg-primary text-primary-content shadow') : 'text-base-content/80';
               return (
-                <button type="button" onClick={() => setTab(k)} class={`btn btn-sm h-10 rounded-xl ${on}`}><I size={16} /> {l}
-                  {nIst > 0 && <span class={`badge badge-sm font-bold ${tab === k ? 'bg-white/30 border-0' : 'badge-warning'}`}>{nIst}</span>}</button>
+                <button type="button" onClick={() => setTab(k)} class={`flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-xs font-bold ${on}`}><I size={15} /> {l}
+                  {cnt !== null && cnt !== 0 && cnt !== undefined && <span class={`rounded-full px-1.5 text-[10px] ${tab === k ? 'bg-white/30' : warn}`}>{cnt}</span>}</button>
               );
             })}
-            <select class="select select-sm ml-auto h-10 w-auto rounded-xl" value={dept} onChange={(e) => setDept(e.target.value)} aria-label="Bagian">
-              <option value="">Semua bagian</option>
+            <select class="select select-sm ml-auto h-9 w-auto min-w-0 max-w-[9rem] shrink rounded-lg" value={dept} onChange={(e) => setDept(e.target.value)} aria-label="Bagian">
+              <option value="">Semua</option>
               {depts.map((d) => <option value={d}>{d}</option>)}
             </select>
           </div>
@@ -549,9 +532,9 @@ export default function LpDoor() {
             <ErrorBox error={err} onRetry={reload} />
             {tab === 'ist' && (exits ? <IstirahatTab exits={fx} /> : !err && <Spinner />)}
             {tab === 'absen' && (rows ? <AbsensiTab rows={fr} exits={fx} q="" /> : !err && <Spinner />)}
-            {tab === 'jadwal' && (rows ? <Kesesuaian rows={fr} shifts={shifts} q="" /> : !err && <Spinner />)}
-            {tab === 'hp' && <Izin type="pakai_hp" date={p.today} dept={dept} q="" today={p.today} />}
-            {tab === 'luar' && <Izin type="dinas_luar" date={p.today} dept={dept} q="" today={p.today} />}
+            {tab === 'jadwal' && (rows ? <Kesesuaian rows={fr} shifts={shifts} q="" compact /> : !err && <Spinner />)}
+            {tab === 'hp' && <Izin type="pakai_hp" date={p.today} dept={dept} q="" today={p.today} compact />}
+            {tab === 'luar' && <Izin type="dinas_luar" date={p.today} dept={dept} q="" today={p.today} compact />}
           </div>
         </section>
       </main>

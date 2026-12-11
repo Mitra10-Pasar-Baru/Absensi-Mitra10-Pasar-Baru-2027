@@ -30,7 +30,13 @@ const PHASE = { berlangsung: ['Sedang berlangsung', 'badge-info'], akan_datang: 
 
 const B = ({ map, k }) => { const [l, c] = map[k] || [k, 'badge-neutral']; return <Badge kind={c}>{l}</Badge>; };
 
-function Stat({ label, value, tone = '', active, onClick }) {
+function Stat({ label, value, tone = '', active, onClick, chip }) {
+  // Mode ringkas (tablet LP): chip kecil satu baris, tetap bisa diketuk untuk menyaring.
+  if (chip) return (
+    <button type="button" onClick={onClick} class={`inline-flex items-center gap-1 rounded-full border-[1.5px] px-2.5 py-1 text-xs font-semibold ${active ? 'border-primary bg-primary/10 text-primary' : 'border-base-300 bg-base-100'}`}>
+      {label} <b class={`text-sm ${active ? '' : tone}`}>{value}</b>
+    </button>
+  );
   return (
     <button onClick={onClick} class={`stat place-items-start rounded-box border px-3 py-2 text-left ${active ? 'border-primary bg-primary/5' : 'border-base-300 bg-base-100'}`}>
       <div class="stat-title text-xs">{label}</div>
@@ -42,7 +48,7 @@ function Stat({ label, value, tone = '', active, onClick }) {
 export const shiftText = (r) => r.shift_name ? `${r.shift_name}${r.start ? ` ${fmtTime(r.start)}–${fmtTime(r.end)}` : ''}` : 'Tanpa jadwal';
 const match = (q) => (r) => !q || `${r.name} ${r.nik} ${r.department || ''}`.toLowerCase().includes(q);
 
-function Absensi({ rows, shifts, q }) {
+function Absensi({ rows, shifts, q, compact }) {
   const [f, setF] = useState('semua');
   const kerja = rows.filter((r) => r.is_work);
   const n = {
@@ -59,11 +65,11 @@ function Absensi({ rows, shifts, q }) {
   const list = rows.filter(FILT[f]).filter(match(q));
   const tog = (k) => setF(f === k ? 'semua' : k);
   return (<>
-    <div class="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-      <Stat label={`Hadir (dari ${kerja.length} terjadwal)`} value={n.hadir} active={f === 'hadir'} onClick={() => tog('hadir')} />
-      <Stat label="Terlambat" value={n.terlambat} tone={n.terlambat ? 'text-warning' : ''} active={f === 'terlambat'} onClick={() => tog('terlambat')} />
-      <Stat label="Belum / tidak hadir" value={n.tidak_hadir + n.belum_mulai} tone={n.tidak_hadir ? 'text-error' : ''} active={f === 'tidak_hadir'} onClick={() => tog('tidak_hadir')} />
-      <Stat label="Libur / cuti / sakit / izin" value={n.libur} active={f === 'libur'} onClick={() => tog('libur')} />
+    <div class={compact ? 'mb-2 flex flex-wrap gap-1.5' : 'mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4'}>
+      <Stat label={`Hadir (dari ${kerja.length} terjadwal)`} value={n.hadir} active={f === 'hadir'} onClick={() => tog('hadir')} chip={compact} />
+      <Stat label="Terlambat" value={n.terlambat} tone={n.terlambat ? 'text-warning' : ''} active={f === 'terlambat'} onClick={() => tog('terlambat')} chip={compact} />
+      <Stat label="Belum / tidak hadir" value={n.tidak_hadir + n.belum_mulai} tone={n.tidak_hadir ? 'text-error' : ''} active={f === 'tidak_hadir'} onClick={() => tog('tidak_hadir')} chip={compact} />
+      <Stat label="Libur / cuti / sakit / izin" value={n.libur} active={f === 'libur'} onClick={() => tog('libur')} chip={compact} />
     </div>
     <Card>
       <div class="text-xs text-base-content/60">{f === 'semua' ? 'Semua karyawan' : 'Filter aktif, ketuk kotak angka lagi untuk melihat semua'} · {list.length} orang</div>
@@ -89,7 +95,7 @@ function ReqLines({ reqs }) {
   ));
 }
 
-export function Kesesuaian({ rows, shifts, q }) {
+export function Kesesuaian({ rows, shifts, q, compact }) {
   const [f, setF] = useState('tidak');
   const bad = rows.filter((r) => TIDAK_SESUAI.includes(r.status));
   const ok = rows.filter((r) => r.status === 'sesuai' || r.status === 'libur');
@@ -97,11 +103,11 @@ export function Kesesuaian({ rows, shifts, q }) {
   const nApp = bad.filter((r) => r.approval === 'disetujui').length;
   const list = (f === 'tidak' ? bad : f === 'sesuai' ? ok : tanpa).filter(match(q));
   return (<>
-    <div class="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-      <Stat label="Sesuai jadwal" value={ok.length} tone="text-success" active={f === 'sesuai'} onClick={() => setF('sesuai')} />
-      <Stat label="Tidak sesuai" value={bad.length} tone={bad.length ? 'text-error' : ''} active={f === 'tidak'} onClick={() => setF('tidak')} />
-      <Stat label="Tidak sesuai, ada approval" value={nApp} />
-      <Stat label="Tanpa jadwal" value={tanpa.length} active={f === 'tanpa'} onClick={() => setF('tanpa')} />
+    <div class={compact ? 'mb-2 flex flex-wrap gap-1.5' : 'mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4'}>
+      <Stat label="Sesuai jadwal" value={ok.length} tone="text-success" active={f === 'sesuai'} onClick={() => setF('sesuai')} chip={compact} />
+      <Stat label="Tidak sesuai" value={bad.length} tone={bad.length ? 'text-error' : ''} active={f === 'tidak'} onClick={() => setF('tidak')} chip={compact} />
+      <Stat label="Tidak sesuai, ada approval" value={nApp} chip={compact} />
+      <Stat label="Tanpa jadwal" value={tanpa.length} active={f === 'tanpa'} onClick={() => setF('tanpa')} chip={compact} />
     </div>
     <Card>
       <div class="text-xs text-base-content/60">
@@ -127,7 +133,7 @@ export function Kesesuaian({ rows, shifts, q }) {
   </>);
 }
 
-export function Izin({ type, date, dept, q, today }) {
+export function Izin({ type, date, dept, q, today, compact }) {
   const [rows, err, reload] = useData(['lp', 'izin', type, date, dept], () => rpc('lp_izin', { p_date: date, p_type: type, p_dept: dept || null }),
     { refetchInterval: date === today ? 60_000 : false });
   const [f, setF] = useState('semua');
@@ -144,11 +150,11 @@ export function Izin({ type, date, dept, q, today }) {
   const tog = (k) => setF(f === k ? 'semua' : k);
   const hp = type === 'pakai_hp';
   return (<>
-    <div class="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-      <Stat label="Disetujui" value={n.approved} tone="text-success" active={f === 'approved'} onClick={() => tog('approved')} />
-      <Stat label={hp ? 'Sedang pakai HP' : 'Sedang di luar'} value={n.berlangsung} tone={n.berlangsung ? 'text-info' : ''} active={f === 'berlangsung'} onClick={() => tog('berlangsung')} />
-      <Stat label="Menunggu approval" value={n.pending} tone={n.pending ? 'text-warning' : ''} active={f === 'pending'} onClick={() => tog('pending')} />
-      <Stat label="Ditolak" value={n.rejected} active={f === 'rejected'} onClick={() => tog('rejected')} />
+    <div class={compact ? 'mb-2 flex flex-wrap gap-1.5' : 'mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4'}>
+      <Stat label="Disetujui" value={n.approved} tone="text-success" active={f === 'approved'} onClick={() => tog('approved')} chip={compact} />
+      <Stat label={hp ? 'Sedang pakai HP' : 'Sedang di luar'} value={n.berlangsung} tone={n.berlangsung ? 'text-info' : ''} active={f === 'berlangsung'} onClick={() => tog('berlangsung')} chip={compact} />
+      <Stat label="Menunggu approval" value={n.pending} tone={n.pending ? 'text-warning' : ''} active={f === 'pending'} onClick={() => tog('pending')} chip={compact} />
+      <Stat label="Ditolak" value={n.rejected} active={f === 'rejected'} onClick={() => tog('rejected')} chip={compact} />
     </div>
     <Card>
       <div class="text-xs text-base-content/60">{hp ? 'Izin memakai HP saat jam kerja' : 'Izin keluar area kerja (dinas luar)'} · {list.length} pengajuan</div>
