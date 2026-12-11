@@ -1,6 +1,7 @@
-import { FileUp, QrCode, Users, BarChart3, UserCog, CalendarRange, Tablet, ScrollText, Settings2, LogOut, ChevronRight, ShieldCheck, FileSpreadsheet } from 'lucide-preact';
+import { FileUp, QrCode, Users, BarChart3, UserCog, CalendarRange, Tablet, ScrollText, Settings2, LogOut, ChevronRight, ShieldCheck, FileSpreadsheet, Bell } from 'lucide-preact';
 import { useApp } from '../app.jsx';
 import { supabase } from '../lib/supabase.js';
+import { stopPushForAccount } from '../lib/push.js';
 import { Bar, Avatar, Page } from '../components/ui.jsx';
 
 export default function Menu() {
@@ -10,6 +11,7 @@ export default function Menu() {
     ['#/lp', ShieldCheck, 'Tablet pintu: Scan & Rekap', 'Absen, istirahat, dinas luar, rekap hari ini'],
   ] : [
     ['#/qr', QrCode, 'QR Saya', 'Untuk absen di tablet pintu'],
+    ['#/notifikasi', Bell, 'Notifikasi', 'Aktifkan notifikasi di HP ini & pilih jenisnya'],
     lead && ['#/tim', Users, 'Kehadiran tim', 'Siapa yang sudah masuk hari ini'],
     lead && ['#/rekap', BarChart3, 'Rekap absensi', 'Rekap bulanan per karyawan'],
     p.can_lp_report && ['#/lp', ShieldCheck, 'Rekap LP-PK', 'Absensi hari ini, kesesuaian jadwal, izin HP, dinas luar'],
@@ -52,7 +54,7 @@ export default function Menu() {
         </div></div>
         <List rows={items} />
         {admin.length > 0 && <List rows={admin} title="PENGELOLA TOKO" />}
-        <button class="btn btn-soft w-full" onClick={() => supabase.auth.signOut()}><LogOut size={18} /> Keluar</button>
+        <button class="btn btn-soft w-full" onClick={async () => { await stopPushForAccount(); supabase.auth.signOut(); }}><LogOut size={18} /> Keluar</button>
         <p class="mt-3 text-center text-xs text-base-content/50">Absensi Mitra10 Pasar Baru · versi 0.2 (MVP)</p>
       </Page>
     </>

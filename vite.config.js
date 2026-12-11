@@ -32,7 +32,7 @@ export default defineConfig(({ mode }) => (mode === 'publik' && cekTanpaDataAsli
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png'],
+      includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png', 'push-sw.js'],
       manifest: {
         name: 'Absensi Mitra10 Pasar Baru',
         short_name: 'Absensi',
@@ -54,6 +54,7 @@ export default defineConfig(({ mode }) => (mode === 'publik' && cekTanpaDataAsli
         globIgnores: ['**/pglite-*', '**/backend-*'], // database simulasi (mode demo) tidak di-cache
         navigateFallback: 'index.html',
         runtimeCaching: [],
+        importScripts: ['push-sw.js'], // penanganan notifikasi push saat aplikasi tertutup
       },
     }),
   ],

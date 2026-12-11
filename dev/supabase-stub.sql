@@ -1,6 +1,7 @@
 -- Hanya untuk pengujian lokal tanpa Supabase: meniru role & skema auth Supabase.
 create role anon nologin;
 create role authenticated nologin;
+do $$ begin create role service_role nologin bypassrls; exception when duplicate_object then null; end $$;
 create role authenticator login noinherit password 'dev';
 grant anon, authenticated to authenticator;
 create schema if not exists extensions;

@@ -3,6 +3,7 @@ import { useApp } from '../app.jsx';
 import { supabase, rpc, select } from '../lib/supabase.js';
 import { fmtDateLong, fmtTime, monthStart, REQ_LABEL, reqSummary } from '../lib/fmt.js';
 import { UploadReminder } from './UploadSchedule.jsx';
+import { NotifCard } from './Notif.jsx';
 import { Bar, Card, Badge, StatusBadge, Avatar, useData, Spinner, Row, Page } from '../components/ui.jsx';
 
 export default function Home() {
@@ -27,6 +28,7 @@ export default function Home() {
       <Bar title={`Halo, ${p.name.split(' ')[0]}`} right={<a href="#/menu" aria-label="Menu"><Avatar name={p.name} size={34} /></a>} />
       <Page>
         <UploadReminder />
+        <NotifCard />
         <Card>
           <div class="text-sm text-base-content/60">{fmtDateLong(p.today)}</div>
           <div class="text-lg font-bold">{sh ? (sh.is_work ? `Shift ${sh.name} ${fmtTime(sh.start)}–${fmtTime(sh.end)}` : sh.name) : 'Belum ada jadwal hari ini'}</div>

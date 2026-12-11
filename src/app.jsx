@@ -25,6 +25,8 @@ const LpPintu = lazy(() => import('./pages/LpPintu.jsx'));
 const LpDoor = lazy(() => import('./pages/LpDoor.jsx'));
 const Export = lazy(() => import('./pages/admin/Export.jsx'));
 import Menu from './pages/Menu.jsx';
+import Notif from './pages/Notif.jsx';
+import { syncPush } from './lib/push.js';
 const UploadSchedule = lazy(() => import('./pages/UploadSchedule.jsx'));
 const TlRequestPage = lazy(() => import('./pages/TlSchedule.jsx'));
 const Employees = lazy(() => import('./pages/admin/Employees.jsx'));
@@ -58,6 +60,7 @@ const ROUTES = [
   ['/rekap', Report, lead],
   ['/lp', LpPintu, (p) => p.can_lp_report],
   ['/menu', Menu],
+  ['/notifikasi', Notif],
   ['/admin/karyawan', Employees, (p) => p.is_admin],
   ['/admin/karyawan/:id', EmployeeEdit, (p) => p.is_admin],
   ['/admin/kartu', IdCards, (p) => p.is_admin],
@@ -160,6 +163,14 @@ export default function App() {
       localStorage.setItem(PROFIL_KEY, JSON.stringify({ uid, nik: profile.nik, name: profile.name, role_label: profile.role_label, department: profile.department || '' }));
     } catch { /* abaikan */ }
   }, [profile && profile.id, uid]);
+  // Notifikasi push: pastikan HP ini tercatat untuk akun yang sedang masuk; ketukan notifikasi membuka halamannya.
+  useEffect(() => { if (profile && profile.id && !profile.lp_pintu) syncPush(); }, [profile && profile.id]);
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const on = (e) => { if (e.data && e.data.type === 'buka' && e.data.hash) location.hash = e.data.hash.replace(/^#/, ''); };
+    navigator.serviceWorker.addEventListener('message', on);
+    return () => navigator.serviceWorker.removeEventListener('message', on);
+  }, []);
   const appr = useQuery({
     queryKey: ['approvals'], enabled: !!profile && lead(profile), refetchInterval: 60_000,
     queryFn: () => rpc('my_approvals'),
