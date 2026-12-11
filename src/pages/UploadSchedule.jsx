@@ -135,7 +135,7 @@ export default function UploadSchedule() {
 
         <a href="#/admin/jadwal" class="mb-3 flex items-center gap-3 rounded-box border border-base-300 bg-base-100 p-3 text-sm">
           <FileText size={22} class="shrink-0 text-primary" />
-          <span class="flex-1 text-base-content/70">Belum punya template? Download di <b class="text-base-content">Menu → Susun jadwal bulanan</b>.</span>
+          <span class="flex-1 text-base-content/70">Belum punya template? Download di <b class="text-base-content">Menu → {p.is_admin ? 'Susun jadwal bulanan' : 'Susun jadwal tim'}</b>.</span>
           <b class="whitespace-nowrap text-xs text-primary">Buka →</b>
         </a>
 
