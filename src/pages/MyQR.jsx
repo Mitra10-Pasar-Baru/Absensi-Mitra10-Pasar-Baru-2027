@@ -14,7 +14,7 @@ export default function MyQR() {
             <Avatar name={profile.name} size={56} />
             <h2 class="mt-1 text-lg font-bold">{profile.name}</h2>
             <div class="text-sm text-base-content/60">NIK {profile.nik} · {profile.role_label}{profile.department ? ` · ${profile.department}` : ''}</div>
-            <div class="mt-3"><QR value={profile.qr_token} size={240} /></div>
+            <div class="mt-3"><QR value={profile.nik} size={240} /></div>
             <p class="text-sm text-base-content/60">Tunjukkan ke kamera tablet di pintu karyawan.<br />Scan pertama = absen masuk, scan berikutnya = absen pulang.</p>
           </div>
         </div>

@@ -50,4 +50,7 @@ select pg_temp.check('satu baris per ID scan', (select count(*) from scan_log wh
 select pg_temp.check('door_exits pakai jam asli', (select minutes_between(out_at, back_at) = 25 from door_exits
   where employee_id = (select id from employees where nik='ST003') and kind = 'istirahat' order by id desc limit 1));
 select pg_temp.check('jam di masa depan dipotong', (select scanned_at <= now() + interval '1 minute' from scan_log where client_id = 'c-5'));
+select pg_temp.check('QR NIK dikenali', lp_scan_at('st003', 'dinas_luar', null, now(), 'c-nik')->>'status' <> 'tidak_dikenal');
+select pg_temp.check('snapshot punya hash NIK', (select bool_and(x ? 'hn') from jsonb_array_elements(lp_snapshot()->'employees') x));
+select pg_temp.check('NIK asing tetap tidak dikenal', lp_scan_at('NIK-TIDAK-ADA', 'absen', null, now(), 'c-x')->>'status' = 'tidak_dikenal');
 select 'SEMUA UJI INSTAN LULUS';

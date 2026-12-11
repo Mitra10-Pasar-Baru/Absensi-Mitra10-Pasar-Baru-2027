@@ -94,6 +94,7 @@ select 'dewi scan', request_by_qr(:'rtoken')->>'code';
 select 'dewi tanpa kartu', pg_temp.expect_fail(format('select decide_request(%s, true, null, %L)', :rid, :'rtoken'));
 select 'dewi kartu orang lain', pg_temp.expect_fail(format('select decide_request(%s, true, null, null, %L)', :rid, 'M10-orang-lain'));
 select 'cek kartu salah', (check_my_card('M10-salah')->>'ok') = 'false';
+select 'cek kartu NIK sendiri', (check_my_card(my_profile()->>'nik')->>'ok') = 'true';
 select 'dewi approve', decide_request(:rid, true, 'oke', :'rtoken', my_profile()->>'qr_token')->>'decided_via';
 select 'dewi tolak cuti dari daftar', decide_request(:rid2, false, 'ramai')->>'status';
 select pg_temp.login(5);

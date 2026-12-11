@@ -21,6 +21,7 @@ export function buildState(snap) {
       open: Object.fromEntries(Object.entries(e.open || {}).map(([k, v]) => [k, { out_at: ms(v.out_at), req: v.req }])),
       last: Object.fromEntries(Object.entries(e.last || {}).map(([k, v]) => [k, ms(v)])),
     };
+    if (e.hn) byHash[e.hn] = byHash[e.h]; // QR berisi NIK
   }
   return { byHash, grace: Number(snap && snap.grace) || 5, dup: Number(snap && snap.dup) || 2, brk: Number(snap && snap.break) || 60 };
 }

@@ -175,7 +175,6 @@ export function EmployeeEdit({ params }) {
             <p class="text-sm text-base-content/60">QR pribadi untuk scan di tablet pintu. Ganti bila ID card hilang atau QR dipinjamkan.</p>
             <div class="grid grid-cols-2 gap-2">
               <a class="btn btn-soft" href={`#/admin/kartu?ids=${params.id}`}><Printer size={18} /> Cetak ID card</a>
-              <button class="btn btn-soft btn-warning" onClick={() => setAsk('qr')}><RefreshCcw size={18} /> Ganti QR</button>
             </div>
           </Card>
         </>)}
@@ -212,7 +211,7 @@ export function IdCards({ query }) {
           {data.map((e) => (
             <div class="idcard flex flex-col items-center gap-1 rounded-lg border border-dashed border-gray-400 bg-white p-[3mm] text-center text-gray-900">
               <div class="w-full rounded bg-[#1f6feb] py-1 text-[11px] font-bold text-white">Mitra10 Pasar Baru</div>
-              <QR value={e.qr} size={150} margin={1} bare />
+              <QR value={e.nik} size={150} margin={1} bare />
               <b class="text-[13px] leading-tight">{e.name}</b>
               <div class="text-[11px]">NIK {e.nik} · {ROLE_LABEL[e.role]}</div>
               {e.department && <div class="text-[11px]">{e.department}</div>}
