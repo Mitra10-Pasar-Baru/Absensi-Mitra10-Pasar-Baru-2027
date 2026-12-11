@@ -23,6 +23,7 @@ const Approvals = lazy(() => import('./pages/Approvals.jsx'));
 const ApprovalScan = lazy(() => import('./pages/Approvals.jsx').then((m) => ({ default: m.ApprovalScan })));
 const ApprovalDetail = lazy(() => import('./pages/Approvals.jsx').then((m) => ({ default: m.ApprovalDetail })));
 const Team = lazy(() => import('./pages/Team.jsx'));
+const BelumDatang = lazy(() => import('./pages/BelumDatang.jsx'));
 const Report = lazy(() => import('./pages/Report.jsx'));
 const LpPintu = lazy(() => import('./pages/LpPintu.jsx'));
 const LpDoor = lazy(() => import('./pages/LpDoor.jsx'));
@@ -60,6 +61,7 @@ const ROUTES = [
   ['/approval/scan', ApprovalScan, lead],
   ['/approval/:id', ApprovalDetail, lead],
   ['/tim', Team, lead],
+  ['/belum-datang', BelumDatang, lead],
   ['/rekap', Report, lead],
   ['/lp', LpPintu, (p) => p.can_lp_report],
   ['/menu', Menu],
