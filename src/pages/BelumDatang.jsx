@@ -68,7 +68,7 @@ export default function BelumDatang({ query = {} }) {
   const miss = d ? d.missing : [];
   const open = miss.filter((m) => !m.reason).length;
   const now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
-  const shiftTxt = miss[0] && jam ? `${miss[0].shift} ${jam.replace(':', '.')}` : jam ? `jam ${jam.replace(':', '.')}` : 'semua shift yang sudah mulai';
+  const shiftTxt = miss[0] && jam ? `Shift ${miss[0].shift} ${jam.replace(':', '.')}` : jam ? `Shift jam ${jam.replace(':', '.')}` : 'Semua shift yang sudah mulai';
   return (
     <>
       <Bar title="Belum datang" backTo="#/" right={<button class="btn btn-ghost btn-sm btn-square" aria-label="Muat ulang" onClick={reload}><RefreshCw size={18} class={q && q.isFetching ? 'animate-spin' : ''} /></button>} />
@@ -78,7 +78,7 @@ export default function BelumDatang({ query = {} }) {
           <div class={`mb-3 rounded-box border p-4 ${miss.length ? 'border-error/30 bg-error/5' : 'border-success/30 bg-success/5'}`}>
             <b class={`flex items-center gap-2 text-base ${miss.length ? 'text-error' : 'text-success'}`}><AlarmClock size={18} />
               {miss.length ? `${miss.length} orang belum scan masuk` : 'Semua sudah datang'}</b>
-            <div class="mt-1 text-xs text-base-content/60">Shift {shiftTxt} · sekarang {now.replace(':', '.')}{open && miss.length !== open ? ` · ${open} belum diberi keterangan` : ''}</div>
+            <div class="mt-1 text-xs text-base-content/60">{shiftTxt} · sekarang {now.replace(':', '.')}{open && miss.length !== open ? ` · ${open} belum diberi keterangan` : ''}</div>
           </div>
           {miss.length > 0 && (
             <Card>
