@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { CalendarPlus } from 'lucide-preact';
 import { useApp } from '../app.jsx';
-import { supabase, select } from '../lib/supabase.js';
+import { supabase, select, selectAll } from '../lib/supabase.js';
 import { fmtDateLong, fmtMonth, fmtTime, daysOfMonth, monthStart, teamOf } from '../lib/fmt.js';
 import { Bar, Card, MonthPicker, Shift, Spinner, ErrorBox, useData, Page } from '../components/ui.jsx';
 import ScheduleGrid, { Legend } from '../components/ScheduleGrid.jsx';
@@ -20,8 +20,8 @@ export default function Schedule() {
     const [months, live, sch, att, emps] = await Promise.all([
       select(supabase.from('schedule_months').select('*').eq('month', month)),
       select(supabase.from('schedule_live').select('employee_id').eq('month', month).eq('employee_id', p.id)),
-      select(supabase.from('schedules').select('employee_id,work_date,shift_code').gte('work_date', month).lte('work_date', end)
-        .match(view === 'saya' ? { employee_id: p.id } : {}).limit(5000)),
+      selectAll(() => supabase.from('schedules').select('employee_id,work_date,shift_code').gte('work_date', month).lte('work_date', end)
+        .match(view === 'saya' ? { employee_id: p.id } : {}).order('employee_id').order('work_date')),
       view === 'saya'
         ? select(supabase.from('attendance').select('*').eq('employee_id', p.id).gte('work_date', month).lte('work_date', end))
         : Promise.resolve([]),

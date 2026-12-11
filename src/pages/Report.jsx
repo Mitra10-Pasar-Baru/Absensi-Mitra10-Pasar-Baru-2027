@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { FileSpreadsheet, ImageOff, AlertTriangle } from 'lucide-preact';
 import { useApp } from '../app.jsx';
-import { supabase, rpc, select } from '../lib/supabase.js';
+import { supabase, rpc, select, selectAll } from '../lib/supabase.js';
 import { fmtMonth, fmtDate, fmtTime, fmtDateTime, monthStart, daysOfMonth, downloadXlsx } from '../lib/fmt.js';
 import { Bar, Card, MonthPicker, Spinner, ErrorBox, Empty, Shift, useData, Sheet, Row, Page, toast } from '../components/ui.jsx';
 
@@ -114,8 +114,8 @@ export default function Report() {
       const days = daysOfMonth(month);
       const ids = list.map((r) => r.employee_id);
       const [att, sch] = await Promise.all([
-        select(supabase.from('attendance').select('*').in('employee_id', ids).gte('work_date', month).lte('work_date', days[days.length - 1]).limit(10000)),
-        select(supabase.from('schedules').select('*').in('employee_id', ids).gte('work_date', month).lte('work_date', days[days.length - 1]).limit(10000)),
+        selectAll(() => supabase.from('attendance').select('*').in('employee_id', ids).gte('work_date', month).lte('work_date', days[days.length - 1]).order('id')),
+        selectAll(() => supabase.from('schedules').select('*').in('employee_id', ids).gte('work_date', month).lte('work_date', days[days.length - 1]).order('employee_id').order('work_date')),
       ]);
       const a = Object.fromEntries(att.map((x) => [`${x.employee_id}|${x.work_date}`, x]));
       const s = Object.fromEntries(sch.map((x) => [`${x.employee_id}|${x.work_date}`, x.shift_code]));

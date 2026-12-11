@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { Download, Upload, FileText, Lock, CheckCircle2, AlertTriangle, FlaskConical } from 'lucide-preact';
 import { useApp } from '../app.jsx';
-import { supabase, rpc, select } from '../lib/supabase.js';
+import { supabase, rpc, select, selectAll } from '../lib/supabase.js';
 import { fmtDate, fmtMonth, daysOfMonth, addDays } from '../lib/fmt.js';
 import { Bar, Card, Badge, Spinner, ErrorBox, useData, Page, Shift, toast } from '../components/ui.jsx';
 import { refresh } from '../lib/query.js';
@@ -215,8 +215,8 @@ export async function downloadTeamTemplate({ month, p, info, shifts }) {
   const days = daysOfMonth(month);
   const ids = info.employees.map((e) => e.id);
   const [have, settings] = await Promise.all([
-    select(supabase.from('schedules').select('employee_id,work_date,shift_code').in('employee_id', ids)
-      .gte('work_date', month).lte('work_date', days[days.length - 1]).limit(10000)).catch(() => []),
+    selectAll(() => supabase.from('schedules').select('employee_id,work_date,shift_code').in('employee_id', ids)
+      .gte('work_date', month).lte('work_date', days[days.length - 1]).order('employee_id').order('work_date')).catch(() => []),
     select(supabase.from('settings').select('key,value')).catch(() => []),
   ]);
   const by = {}; have.forEach((x) => { by[`${x.employee_id}|${x.work_date}`] = x.shift_code; });

@@ -37,3 +37,14 @@ export async function select(query) {
   if (error) throw new Error(errMsg(error));
   return data;
 }
+
+// Server membatasi 1000 baris per permintaan: ambil per halaman sampai habis.
+// make() harus membuat query baru (sudah diurutkan) setiap kali dipanggil.
+export async function selectAll(make, page = 1000) {
+  const out = [];
+  for (let from = 0; ; from += page) {
+    const rows = await select(make().range(from, from + page - 1));
+    out.push(...rows);
+    if (rows.length < page) return out;
+  }
+}
