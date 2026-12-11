@@ -77,7 +77,7 @@ export default function PwResetPage({ params }) {
       <Page>
         {!list ? <span class="loading loading-spinner" /> : !r ? <Card>Permintaan ini sudah diproses atau kedaluwarsa.</Card> : (<>
           <Card class="mb-3 text-sm">Reset kata sandi: <b>{r.name}</b> · NIK/Salper {r.nik}</Card>
-          <Scanner camera="environment" onScan={onScan} paused={busy} hint={`Arahkan ke ID card ${r.name.split(' ')[0]}`} height={320} />
+          <Scanner camera="user" onScan={onScan} paused={busy} hint={`Arahkan ke ID card ${r.name.split(' ')[0]}`} height={320} />
           {msg && <div role="alert" class="alert alert-error alert-soft mt-3 text-sm">{msg}</div>}
           <p class="mt-3 text-center text-sm text-base-content/60">Pindai <b>ID card milik {r.name}</b> (bukan ID card Anda) sebagai bukti ia hadir di depan Anda.</p>
         </>)}

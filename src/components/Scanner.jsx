@@ -8,10 +8,10 @@ let seq = 0;
 
 /**
  * Kamera pemindai QR (html5-qrcode).
- * camera: 'user' (kamera depan, tablet di pintu) | 'environment' (kamera belakang, HP atasan)
+ * camera: 'user' (kamera depan, dipakai di semua scan) | 'environment' (kamera belakang)
  * onScan(text, videoEl) dipanggil setiap QR terbaca.
  */
-export default function Scanner({ camera = 'environment', onScan, paused = false, hint, height = 300, fps = 8 }) {
+export default function Scanner({ camera = 'user', demo = 'employees', onScan, paused = false, hint, height = 300, fps = 8 }) {
   const id = useRef(`qr-reader-${++seq}`);
   const box = useRef();
   const scanner = useRef();
@@ -65,7 +65,7 @@ export default function Scanner({ camera = 'environment', onScan, paused = false
       </div>
     </div>
   );
-  return import.meta.env.VITE_DEMO === '1' ? <>{view}<DemoScan kind={camera === 'user' ? 'employees' : 'requests'} onPick={(t) => cb.current && cb.current(t, null)} /></> : view;
+  return import.meta.env.VITE_DEMO === '1' ? <>{view}<DemoScan kind={demo} onPick={(t) => cb.current && cb.current(t, null)} /></> : view;
 }
 
 // Ambil foto kecil dari video kamera (bukti siapa yang scan di tablet).

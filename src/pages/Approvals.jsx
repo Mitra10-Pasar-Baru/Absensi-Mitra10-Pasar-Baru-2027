@@ -67,7 +67,7 @@ export function ApprovalScan() {
     <>
       <Bar title="Scan QR pengajuan" backTo="/approval" />
       <Page>
-        <Scanner camera="environment" onScan={onScan} paused={busy} hint="Arahkan ke QR di HP pemohon" height={360} />
+        <Scanner camera="user" demo="requests" onScan={onScan} paused={busy} hint="Arahkan ke QR di HP pemohon" height={360} />
         {msg && <div role="alert" class="alert alert-error alert-soft mt-3">{msg}</div>}
       </Page>
     </>
@@ -157,7 +157,7 @@ export function ApprovalDetail({ params }) {
       <Bar title="Scan ID card Anda" />
       <Page>
         <Card class="mb-3 text-sm">Menyetujui: <b>{r.employee && r.employee.name}</b> · {REQ_LABEL[r.type]} · {reqSummary(r)}</Card>
-        <Scanner camera="environment" onScan={onCard} paused={busy} hint="Arahkan ke QR di ID card Anda" height={330} />
+        <Scanner camera="user" onScan={onCard} paused={busy} hint="Arahkan ke QR di ID card Anda" height={330} />
         {cardMsg && <div role="alert" class="alert alert-error alert-soft mt-3 text-sm">{cardMsg}</div>}
         <p class="mt-3 text-center text-sm text-base-content/60">Gunakan <b>ID card cetak milik Anda</b> (QR yang sama dengan absen di pintu karyawan). Persetujuan <b>belum</b> tersimpan sampai scan berhasil.</p>
         <button class="btn btn-ghost mt-2 w-full" disabled={busy} onClick={() => { setScanning(false); setCardMsg(null); }}>Batal</button>
