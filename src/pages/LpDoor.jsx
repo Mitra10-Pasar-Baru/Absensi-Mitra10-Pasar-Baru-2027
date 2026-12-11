@@ -329,25 +329,32 @@ export default function LpDoor() {
   const [soundOn, setSoundOn] = useState(() => { try { return localStorage.getItem('lp-suara') !== '0'; } catch { return true; } });
   const [audioOk, setAudioOk] = useState(isUnlocked());
   const [notice, setNotice] = useState(null);
-  const told = useRef({});
   const exitsRef = useRef(exits); exitsRef.current = exits;
   const soundRef = useRef(soundOn); soundRef.current = soundOn;
   const toggleSound = () => { const v = !soundOn; setSoundOn(v); try { localStorage.setItem('lp-suara', v ? '1' : '0'); } catch { /* abaikan */ } if (!v) stopAll(); };
   useEffect(() => {
     const check = () => {
       const now = Date.now();
+      // Catatan pengumuman disimpan di perangkat (bukan hanya di memori) agar tidak terulang
+      // saat halaman dimuat ulang, tablet bangun dari mode tidur, atau aplikasi terbuka di 2 tab.
+      const KEY = 'lp-suara-told', day = new Date().toLocaleDateString('sv');
+      let store = {}; try { store = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { store = {}; }
+      if (store.day !== day) store = { day, m: {} };
+      const told = store.m;
       for (const x of exitsRef.current || []) {
         if (x.kind !== 'istirahat' || x.back_at) continue;
         const lim = x.limit || 60, m = Math.floor((now - Date.parse(x.out_at)) / 60000);
         if (m < lim) continue;
-        // Pengumuman: saat istirahat habis, lalu diulang 2x saja (lewat 10 dan 20 menit).
+        // Pengumuman: saat istirahat habis, lalu diulang 2x saja (lewat 10 dan 20 menit). Maksimal 3x.
         const stage = Math.min(2, Math.floor((m - lim) / 10));
-        if (told.current[x.id] !== undefined && told.current[x.id] >= stage) continue;
+        if (told[x.id] !== undefined && told[x.id] >= stage) continue;
         if (soundRef.current && !isUnlocked()) continue; // tunggu layar disentuh sekali agar suara bisa diputar
-        const first = told.current[x.id] === undefined;
-        told.current[x.id] = stage;
+        const first = told[x.id] === undefined;
+        told[x.id] = stage;
+        try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* abaikan */ }
         const over = stage * 10;
         setNotice({ name: x.name, dept: x.department, out: x.out_at, m, over, t: now });
+        // Bila baru terlihat setelah lewat 20 menit (mis. tablet baru dinyalakan): cukup 1x pengumuman.
         if (soundRef.current) announce(breakOverText(x.name, x.department, first && stage > 0 ? m - lim : over));
       }
     };
