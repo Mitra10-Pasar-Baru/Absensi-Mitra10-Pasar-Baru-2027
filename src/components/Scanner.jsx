@@ -79,7 +79,13 @@ export default function Scanner({ camera = 'user', demo = 'employees', onScan, p
     const onText = (text) => cb.current && cb.current(text, box.current && box.current.querySelector('video'));
     const getFps = () => fpsNow.current;
     (async () => {
-      const ctl = (await hasNative()) ? await startNative(host, camera, getFps, onText) : await startLib(id.current, camera, fps, getFps, onText);
+      let ctl = null;
+      if (await hasNative()) {
+        try { ctl = await startNative(host, camera, getFps, onText); }
+        catch (e) { if (/NotAllowed|Permission/i.test(String(e && (e.name || e)))) throw e; } // gagal lain: pakai cadangan
+      }
+      if (!ctl && !stopped) ctl = await startLib(id.current, camera, fps, getFps, onText);
+      if (!ctl) return;
       if (stopped) { ctl.stop(); return; }
       scanner.current = ctl;
       if (pausedRef.current) ctl.pause();
