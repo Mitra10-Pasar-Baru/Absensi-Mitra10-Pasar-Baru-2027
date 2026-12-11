@@ -63,9 +63,9 @@ export default function Activate({ query }) {
       {!name ? (
         <form key="check" class="card card-border bg-base-100" onSubmit={check}>
           <div class="card-body gap-3 p-5">
-            <p class="text-sm text-base-content/60">Masukkan NIK dan kode aktivasi 8 huruf dari HR.</p>
-            <label class="floating-label"><span>NIK</span>
-              <input id="anik" class="input w-full" placeholder="NIK" value={nik} onInput={(e) => setNik(e.target.value)} required /></label>
+            <p class="text-sm text-base-content/60">Masukkan NIK/Salper dan kode aktivasi 8 huruf dari slip HR atau atasan.</p>
+            <label class="floating-label"><span>NIK/Salper</span>
+              <input id="anik" class="input w-full" placeholder="NIK/Salper" value={nik} onInput={(e) => setNik(e.target.value)} required /></label>
             <label class="floating-label"><span>Kode aktivasi</span>
               <input id="acode" class="input w-full font-mono tracking-widest" placeholder="Kode aktivasi" value={code} onInput={(e) => setCode(e.target.value.toUpperCase())} maxLength={8} autocapitalize="characters" required /></label>
             <Err />

@@ -1,0 +1,87 @@
+import { useState } from 'preact/hooks';
+import { KeyRound, IdCard, CheckCircle2 } from 'lucide-preact';
+import { rpc } from '../lib/supabase.js';
+import { appUrl, go } from '../lib/router.js';
+import { refresh } from '../lib/query.js';
+import { fmtDateTime } from '../lib/fmt.js';
+import { Bar, Card, Page, useData, toast } from '../components/ui.jsx';
+import Scanner from '../components/Scanner.jsx';
+import QR from '../components/QR.jsx';
+
+// Daftar permintaan reset di halaman Approval (atasan langsung, HR, Store Manager).
+export function PwResetList() {
+  const [list, , reload] = useData(['pw-pending'], () => rpc('pw_reset_pending'), { refetchInterval: 60_000 });
+  const [busy, setBusy] = useState(false);
+  if (!list || !list.length) return null;
+  const reject = async (id) => {
+    setBusy(true);
+    try { await rpc('pw_reset_reject', { p_id: id }); toast('Permintaan ditolak'); await reload(); refresh('pw-pending'); } catch (e) { toast(e.message, 'bad'); }
+    setBusy(false);
+  };
+  return (
+    <div class="mb-3 flex flex-col gap-2">
+      {list.map((r) => (
+        <Card class="border-l-4 border-l-warning">
+          <div class="flex items-center justify-between gap-2"><b><KeyRound size={16} class="mr-1 inline" />Reset kata sandi</b><span class="badge badge-soft badge-warning text-xs">{fmtDateTime(r.created_at)}</span></div>
+          <div class="mt-1 text-sm"><b>{r.name}</b> · {r.bagian || r.role_label}</div>
+          <div class="text-xs text-base-content/60">NIK/Salper {r.nik} · berlaku s/d {fmtDateTime(r.expires_at)}</div>
+          <div class="mt-2 flex gap-2">
+            <button class="btn btn-sm btn-outline btn-error flex-1" disabled={busy} onClick={() => reject(r.id)}>Tolak</button>
+            <a class="btn btn-sm btn-primary flex-[2]" href={`#/reset/${r.id}`}><IdCard size={16} /> Scan ID card karyawan</a>
+          </div>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+// Scan ID card karyawan yang meminta -> kode reset tampil.
+export default function PwResetPage({ params }) {
+  const [list] = useData(['pw-pending'], () => rpc('pw_reset_pending'));
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const [res, setRes] = useState(null);
+  const r = list && list.find((x) => String(x.id) === params.id);
+  const onScan = async (text) => {
+    if (busy) return;
+    setBusy(true); setMsg(null);
+    try {
+      const out = await rpc('pw_reset_resolve', { p_id: Number(params.id), p_card: text });
+      if (!out.ok) {
+        setMsg(out.owner ? `QR ini milik ${out.owner}. Pindai ID card ${out.name}.` : `QR tidak dikenal. Pindai ID card ${out.name}.`);
+        navigator.vibrate && navigator.vibrate([60, 60, 60]); setTimeout(() => setBusy(false), 2000); return;
+      }
+      navigator.vibrate && navigator.vibrate(80); setRes(out); refresh('pw-pending');
+    } catch (e) { setMsg(e.message); setTimeout(() => setBusy(false), 2000); }
+  };
+  if (res) {
+    const url = appUrl(`/aktivasi?nik=${encodeURIComponent(res.nik)}&kode=${res.code}`);
+    return (
+      <>
+        <Bar title="Kode reset" backTo="/approval" />
+        <Page class="text-center">
+          <div class="text-sm font-bold text-success"><CheckCircle2 size={16} class="mr-1 inline" />ID card cocok · {res.name}</div>
+          <p class="mt-1 text-xs text-base-content/60">Tunjukkan layar ini ke {res.name.split(' ')[0]}</p>
+          <div class="mx-auto my-3 w-max rounded-xl bg-primary/10 px-4 py-2 font-mono text-4xl font-extrabold tracking-[0.25em]">{res.code}</div>
+          <div class="flex justify-center"><QR value={url} size={190} /></div>
+          <p class="mt-2 text-sm">Karyawan memindai QR ini dengan HP-nya → halaman aktivasi terbuka dengan NIK/Salper &amp; kode terisi → buat kata sandi baru.</p>
+          <p class="mt-1 text-xs font-bold text-warning">Berlaku 24 jam · kata sandi lama sudah tidak berlaku</p>
+          <button class="btn btn-primary mt-4 w-full" onClick={() => go('/approval')}>Selesai</button>
+        </Page>
+      </>
+    );
+  }
+  return (
+    <>
+      <Bar title="Scan ID card karyawan" backTo="/approval" />
+      <Page>
+        {!list ? <span class="loading loading-spinner" /> : !r ? <Card>Permintaan ini sudah diproses atau kedaluwarsa.</Card> : (<>
+          <Card class="mb-3 text-sm">Reset kata sandi: <b>{r.name}</b> · NIK/Salper {r.nik}</Card>
+          <Scanner camera="environment" onScan={onScan} paused={busy} hint={`Arahkan ke ID card ${r.name.split(' ')[0]}`} height={320} />
+          {msg && <div role="alert" class="alert alert-error alert-soft mt-3 text-sm">{msg}</div>}
+          <p class="mt-3 text-center text-sm text-base-content/60">Pindai <b>ID card milik {r.name}</b> (bukan ID card Anda) sebagai bukti ia hadir di depan Anda.</p>
+        </>)}
+      </Page>
+    </>
+  );
+}

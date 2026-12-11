@@ -70,4 +70,6 @@
 
 /* ID card cetak */
 .idcard { width: 54mm; height: 86mm; page-break-inside: avoid; break-inside: avoid; }
+.slip { width: 190mm; height: 67mm; box-sizing: border-box; page-break-inside: avoid; break-inside: avoid; }
+@page { size: A4; margin: 8mm; }
 @media print { .noprint { display: none !important; } body { background: #fff; } }

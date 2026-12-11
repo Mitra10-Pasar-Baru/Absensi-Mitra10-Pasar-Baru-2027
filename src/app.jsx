@@ -9,6 +9,8 @@ import { Toaster, Spinner } from './components/ui.jsx';
 
 import Login from './pages/Login.jsx';
 import Activate, { PENDING_CLAIM } from './pages/Activate.jsx';
+import { Forgot } from './pages/Login.jsx';
+
 import Home from './pages/Home.jsx';
 import MyQR from './pages/MyQR.jsx';
 const Schedule = lazy(() => import('./pages/Schedule.jsx'));
@@ -26,6 +28,8 @@ const UploadSchedule = lazy(() => import('./pages/UploadSchedule.jsx'));
 const TlRequestPage = lazy(() => import('./pages/TlSchedule.jsx'));
 const Employees = lazy(() => import('./pages/admin/Employees.jsx'));
 const EmployeeEdit = lazy(() => import('./pages/admin/Employees.jsx').then((m) => ({ default: m.EmployeeEdit })));
+const PwResetPage = lazy(() => import('./pages/PwReset.jsx'));
+const ActivationSlips = lazy(() => import('./pages/admin/Employees.jsx').then((m) => ({ default: m.ActivationSlips })));
 const IdCards = lazy(() => import('./pages/admin/Employees.jsx').then((m) => ({ default: m.IdCards })));
 const ScheduleEditor = lazy(() => import('./pages/admin/ScheduleEditor.jsx'));
 const Devices = lazy(() => import('./pages/admin/Devices.jsx'));
@@ -56,6 +60,8 @@ const ROUTES = [
   ['/admin/karyawan', Employees, (p) => p.is_admin],
   ['/admin/karyawan/:id', EmployeeEdit, (p) => p.is_admin],
   ['/admin/kartu', IdCards, (p) => p.is_admin],
+  ['/admin/slip', ActivationSlips, (p) => p.is_admin],
+  ['/reset/:id', PwResetPage, lead],
   ['/admin/jadwal', ScheduleEditor, (p) => p.can_edit_schedule],
   ['/admin/tablet', Devices, (p) => p.is_admin],
   ['/admin/audit', Audit, (p) => p.can_audit],
@@ -157,6 +163,7 @@ export default function App() {
     queryKey: ['approvals'], enabled: !!profile && lead(profile), refetchInterval: 60_000,
     queryFn: () => rpc('my_approvals'),
   });
+  const pwp = useQuery({ queryKey: ['pw-pending'], enabled: !!profile && lead(profile), refetchInterval: 60_000, queryFn: () => rpc('pw_reset_pending') });
   const tlp = useQuery({
     queryKey: ['tl-pending'], enabled: !!profile && lead(profile) && profile.role !== 'team_leader', refetchInterval: 60_000,
     queryFn: () => rpc('tl_schedule_pending'),
@@ -165,12 +172,12 @@ export default function App() {
   if (route.path.startsWith('/kiosk')) return configured ? <Suspense fallback={<Spinner />}><Kiosk query={route.query} /><Toaster /></Suspense> : <NotConfigured />;
   if (!configured) return <NotConfigured />;
   if (session === undefined) return <Spinner />;
-  if (!session) return <>{route.path === '/aktivasi' ? <Activate query={route.query} /> : <Login />}<Toaster /></>;
+  if (!session) return <>{route.path === '/aktivasi' ? <Activate query={route.query} /> : route.path === '/lupa' ? <Forgot /> : <Login />}<Toaster /></>;
   if (prof.isLoading) return <Spinner />;
   if (prof.error || !profile) {
     return <NotLinked err={prof.error} />;
   }
-  if (route.path === '/aktivasi' || route.path === '/login') { go(profile.lp_pintu ? '/lp' : '/'); return null; }
+  if (route.path === '/aktivasi' || route.path === '/login' || route.path === '/lupa') { go(profile.lp_pintu ? '/lp' : '/'); return null; }
   // Akun LP-PK (akun bersama di HP pintu) hanya membuka rekap LP dan menu.
   if (profile.lp_pintu && route.path !== '/lp' && route.path !== '/menu') { go('/lp'); return null; }
 
@@ -189,7 +196,7 @@ export default function App() {
     if (m) { if (!allow || allow(profile)) { Page = C; params = m; } break; }
   }
   const wide = route.path.startsWith('/admin') || route.path === '/rekap' || route.path === '/tim' || route.path === '/lp';
-  const pending = (appr.data ? appr.data.length : 0) + (tlp.data ? tlp.data.length : 0);
+  const pending = (appr.data ? appr.data.length : 0) + (tlp.data ? tlp.data.length : 0) + (pwp.data ? pwp.data.length : 0);
   const ctx = {
     profile, shifts: prof.data.shifts, pending,
     reloadProfile: () => qc.invalidateQueries({ queryKey: ['profile'] }),
@@ -206,7 +213,7 @@ export default function App() {
             </Centered>
           )}
         </main>
-        {route.path !== '/admin/kartu' && <Tabs path={route.path} profile={profile} pending={pending} />}
+        {route.path !== '/admin/kartu' && route.path !== '/admin/slip' && <Tabs path={route.path} profile={profile} pending={pending} />}
       </div>
       <Toaster />
     </Ctx.Provider>

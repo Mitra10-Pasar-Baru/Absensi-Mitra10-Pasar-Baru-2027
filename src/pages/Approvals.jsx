@@ -9,6 +9,7 @@ import { Bar, Card, Spinner, ErrorBox, Empty, useData, toast, StatusBadge, Row, 
 import Scanner from '../components/Scanner.jsx';
 import { RequestInfo } from './Requests.jsx';
 import { TlPendingList } from './TlSchedule.jsx';
+import { PwResetList } from './PwReset.jsx';
 
 export default function Approvals() {
   const { profile } = useApp();
@@ -36,6 +37,7 @@ export default function Approvals() {
           </Card>
         )}
         <TlPendingList />
+        <div class="mt-3"><PwResetList /></div>
         <p class="text-sm text-base-content/60">Buka pengajuan dari daftar di atas atau pindai QR pengajuan di HP pemohon. Setujui wajib dikonfirmasi dengan scan ID card Anda sendiri (HR & Store Manager boleh jarak jauh). Bila Team Leader berhalangan (libur, cuti, sakit, izin, atau belum merespons 2 jam), Team Leader lain bisa menyetujui sebagai wakil, lalu pengajuan tetap perlu persetujuan Manager. Manager, HR, dan Store Manager bisa memutuskan pengajuan siapa pun.</p>
       </Page>
     </>
