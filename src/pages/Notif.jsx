@@ -64,6 +64,7 @@ const PREFS = [
   ['jadwal_tl', 'Jadwal TL menunggu', 'Pengajuan jadwal Team Leader', true],
   ['reset', 'Reset kata sandi tim', 'Anggota tim lupa kata sandi', true],
   ['belum_datang', 'Tim belum datang', 'Anggota tim belum scan masuk setelah shift mulai', true],
+  ['ringkasan', 'Laporan ringkasan shift', '30 menit setelah shift mulai: sesuai, terlambat, belum scan, tukar shift', true],
   ['jadwal', 'Jadwal saya diterbitkan', 'Saat jadwal bulan baru berlaku', false],
 ];
 

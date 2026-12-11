@@ -91,3 +91,47 @@ select pg_temp.login(4);
 select pg_temp.check('late_list berjalan', (late_list(null) ? 'missing'));
 select pg_temp.check('pref belum_datang ada', (push_status(null)->'prefs') ? 'belum_datang');
 select 'BELUM DATANG LULUS';
+-- ringkasan + keterangan TL 0026
+create or replace function pg_temp.expect_fail(q text) returns text language plpgsql as $$
+begin execute q; raise exception 'EXPECTED FAILURE DID NOT HAPPEN: %', q;
+exception when others then if sqlerrm like 'EXPECTED%' then raise; end if; return 'ok ditolak: ' || sqlerrm; end $$;
+reset role;
+select pg_temp.login(1);
+select hr_save_employee(jsonb_build_object('nik','ST077','name','Tono Ringkas','role','staff','department','Kasir','supervisor_id',:'tlid')) as e3 \gset
+select hr_save_employee(jsonb_build_object('nik','ST078','name','Wati Tukar','role','staff','department','Kasir','supervisor_id',:'tlid')) as e4 \gset
+reset role;
+insert into schedules(employee_id, work_date, shift_code) values (:'e3', local_today(), 'P'), (:'e4', local_today(), 'S')
+  on conflict (employee_id, work_date) do update set shift_code = excluded.shift_code;
+select qr_token as tlqr from employees where nik = 'TL001' \gset
+select qr_token as mgqr from employees where nik = 'MG001' \gset
+-- tukar shift menunggu approval
+insert into requests(employee_id, type, date_from, date_to, new_shift, reason, status, approver_id) values (:'e4', 'tukar_jadwal', local_today(), local_today(), 'P', 'tukar dgn teman', 'pending', :'tlid');
+select pg_temp.login(4);
+select pg_temp.expect_fail(format($q$select tl_note_set('%s', 'sakit', 'Demam', 'kartu-salah')$q$, :'e3'));
+select tl_note_set(:'e3', 'sakit', 'Demam via WA', :'tlqr');
+reset role;
+select pg_temp.check('jadwal jadi SK', (select shift_code from schedules where employee_id = :'e3' and work_date = local_today()) = 'SK');
+select pg_temp.check('request via TL disetujui', exists (select 1 from requests where employee_id = :'e3' and via_tl and status = 'approved' and type = 'sakit'));
+select pg_temp.check('ringkasan: sakit di belum scan', ((daily_summary_(:'tlid'::uuid, null::text, at_local(local_today(), '23:00'))->'count'->>'sakit')::int) = 1);
+select pg_temp.check('ringkasan: tukar menunggu', ((daily_summary_(:'tlid'::uuid, null::text, at_local(local_today(), '23:00'))->'count'->>'tukar_menunggu')::int) >= 1);
+select pg_temp.check('late_today_: ket_sakit', (select status from late_today_(at_local(local_today(), '23:00')) where emp_id = :'e3') = 'ket_sakit');
+-- ganti ke tanpa keterangan (tanpa scan)
+select pg_temp.login(4); select tl_note_set(:'e3', 'tanpa_ket', 'tidak bisa dihubungi', null); reset role;
+select pg_temp.check('jadwal kembali P', (select shift_code from schedules where employee_id = :'e3' and work_date = local_today()) = 'P');
+select pg_temp.check('request lama dibatalkan', not exists (select 1 from requests where employee_id = :'e3' and via_tl and status = 'approved'));
+select pg_temp.check('ringkasan: tanpa ket', ((daily_summary_(:'tlid'::uuid, null::text, at_local(local_today(), '23:00'))->'count'->>'tanpa_ket')::int) = 1);
+-- izin lalu karyawan datang
+select pg_temp.login(4); select tl_note_set(:'e3', 'izin', null, :'tlqr'); reset role;
+insert into attendance(employee_id, work_date, shift_code, check_in) values (:'e3', local_today(), 'I', at_local(local_today(), '07:40'))
+  on conflict (employee_id, work_date) do update set check_in = excluded.check_in;
+select pg_temp.check('datang: izin dibatalkan', not exists (select 1 from requests where employee_id = :'e3' and via_tl and status = 'approved'));
+select pg_temp.check('datang: jadwal P & telat 40', (select a.shift_code = 'P' and a.late_minutes = 40 from attendance a where employee_id = :'e3' and work_date = local_today()));
+-- notifikasi ringkasan
+select pg_temp.check('notif ringkasan terkirim', daily_summary_check(at_local(local_today(), '07:31')) >= 1);
+select pg_temp.check('isi notif ringkasan', exists (select 1 from push_outbox where kind = 'ringkasan' and title like '%Ringkasan Shift Pagi%'));
+select pg_temp.check('tidak dobel', daily_summary_check(at_local(local_today(), '07:36')) = 0);
+select pg_temp.login(5);
+select pg_temp.expect_fail($q$select daily_summary(null)$q$);
+select pg_temp.login(4);
+select pg_temp.check('RPC daily_summary', daily_summary(null) ? 'rows');
+select 'RINGKASAN LULUS';

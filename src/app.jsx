@@ -24,6 +24,7 @@ const ApprovalScan = lazy(() => import('./pages/Approvals.jsx').then((m) => ({ d
 const ApprovalDetail = lazy(() => import('./pages/Approvals.jsx').then((m) => ({ default: m.ApprovalDetail })));
 const Team = lazy(() => import('./pages/Team.jsx'));
 const BelumDatang = lazy(() => import('./pages/BelumDatang.jsx'));
+const LaporanHariIni = lazy(() => import('./pages/LaporanHariIni.jsx'));
 const Report = lazy(() => import('./pages/Report.jsx'));
 const LpPintu = lazy(() => import('./pages/LpPintu.jsx'));
 const LpDoor = lazy(() => import('./pages/LpDoor.jsx'));
@@ -62,6 +63,7 @@ const ROUTES = [
   ['/approval/:id', ApprovalDetail, lead],
   ['/tim', Team, lead],
   ['/belum-datang', BelumDatang, lead],
+  ['/laporan-hari-ini', LaporanHariIni, lead],
   ['/rekap', Report, lead],
   ['/lp', LpPintu, (p) => p.can_lp_report],
   ['/menu', Menu],
@@ -212,7 +214,7 @@ export default function App() {
     const m = match(pat, route.path);
     if (m) { if (!allow || allow(profile)) { Page = C; params = m; } break; }
   }
-  const wide = route.path.startsWith('/admin') || route.path === '/rekap' || route.path === '/tim' || route.path === '/lp';
+  const wide = route.path.startsWith('/admin') || route.path === '/rekap' || route.path === '/tim' || route.path === '/laporan-hari-ini' || route.path === '/lp';
   const pending = (appr.data ? appr.data.length : 0) + (tlp.data ? tlp.data.length : 0) + (pwp.data ? pwp.data.length : 0);
   const ctx = {
     profile, shifts: prof.data.shifts, pending,

@@ -40,7 +40,7 @@ export default function Settings() {
         <Card>
           <b>Aturan absen & approval</b>
           <div class="grid gap-x-3 sm:grid-cols-2">
-            {settings.filter((x) => x.key !== 'schedule_upload_trial_until' && !x.key.startsWith('late_alert_')).map((x) => (
+            {settings.filter((x) => x.key !== 'schedule_upload_trial_until' && !x.key.startsWith('late_alert_') && x.key !== 'daily_summary_on').map((x) => (
               <Field label={x.label || x.key} id={`s-${x.key}`}>
                 <input id={`s-${x.key}`} type="number" min="0" class="input w-full" value={v[x.key]} onInput={(e) => setVals({ ...v, [x.key]: e.target.value })} />
               </Field>
@@ -53,7 +53,8 @@ export default function Settings() {
           <p class="text-xs text-base-content/60">Notifikasi ke HP bila ada yang belum scan masuk setelah shift mulai. Cuti, sakit, izin yang disetujui, dan dinas luar tidak dihitung.</p>
           {[['late_alert_on', 'Aktif', 'Kirim notifikasi ke Team Leader bagian tersebut'],
             ['late_alert_mgr', 'Peringatan kedua ke Manager', 'Bila masih belum datang 60 menit setelah shift mulai'],
-            ['late_alert_sm', 'Ringkasan ke Store Manager', 'Semua bagian, pukul 08.00']].map(([k, t, d]) => v[k] !== undefined && (
+            ['late_alert_sm', 'Ringkasan ke Store Manager', 'Semua bagian, pukul 08.00'],
+            ['daily_summary_on', 'Laporan ringkasan shift', 'Notifikasi 30 menit setelah setiap shift mulai ke TL, Manager, HR, SM']].map(([k, t, d]) => v[k] !== undefined && (
             <label class="flex cursor-pointer items-center gap-3 border-b border-base-200 py-2.5">
               <span class="flex-1"><span class="block text-sm font-semibold">{t}</span><span class="text-xs text-base-content/60">{d}</span></span>
               <input type="checkbox" class="toggle toggle-primary toggle-sm" checked={String(v[k]) === '1'} onChange={(e) => setVals({ ...v, [k]: e.currentTarget.checked ? '1' : '0' })} />
