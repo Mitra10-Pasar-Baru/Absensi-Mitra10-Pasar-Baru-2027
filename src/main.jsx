@@ -4,6 +4,10 @@ import { registerSW } from 'virtual:pwa-register';
 import { queryClient } from './lib/query.js';
 import App from './app.jsx';
 import './styles.css';
+import { reloadOnce } from './components/Guard.jsx';
+
+// File halaman lama hilang setelah update: muat ulang sekali agar memakai versi baru (bukan layar putih).
+window.addEventListener('vite:preloadError', (e) => { if (reloadOnce()) e.preventDefault(); });
 
 // Simpan prompt pasang aplikasi sedini mungkin (dipakai banner "Tambahkan ke layar utama").
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__bip = e; });

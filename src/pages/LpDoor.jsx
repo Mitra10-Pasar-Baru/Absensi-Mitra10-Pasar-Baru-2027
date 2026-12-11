@@ -371,6 +371,7 @@ export default function LpDoor() {
   const [pending, setPending] = useState([]);
   const [snapAt, setSnapAt] = useState(null);
   const flushingRef = useRef(false);
+  const etagRef = useRef(null);       // versi snapshot yang sudah diterapkan
 
   const applySnap = (snap) => {
     const st = buildState(snap);
@@ -380,14 +381,19 @@ export default function LpDoor() {
     }
     stateRef.current = st;
   };
-  const loadSnap = async () => {
+  const loadSnap = async (force) => {
     if (flushingRef.current) return; // tunggu antrian selesai agar scan tidak terhitung dua kali
     try {
       const t0 = Date.now();
-      const snap = await rpc('lp_snapshot');
+      // Hanya unduh data penuh bila berubah (hemat kuota): server membalas {same:true} bila sama.
+      const snap = await rpc('lp_snapshot_v', { p_etag: force === true ? null : etagRef.current });
       offsetRef.current = Date.parse(snap.now) - Math.round((t0 + Date.now()) / 2);
-      try { localStorage.setItem(SNAP_KEY, JSON.stringify(snap)); } catch { /* penuh */ }
-      applySnap(snap); setSnapAt(Date.now()); setOnline(true);
+      if (!snap.same) {
+        etagRef.current = snap.etag || null;
+        try { localStorage.setItem(SNAP_KEY, JSON.stringify(snap)); } catch { /* penuh */ }
+        applySnap(snap);
+      }
+      setSnapAt(Date.now()); setOnline(true);
     } catch (e) { if (isNetwork(e)) setOnline(false); }
   };
   const syncPending = async () => {
@@ -399,12 +405,12 @@ export default function LpDoor() {
     flushingRef.current = true;
     let r;
     try { r = await doorQueue.flush(async (it) => { await sendScan(it); }); await syncPending(); } finally { flushingRef.current = false; }
-    if (r.sent) { setTick((x) => x + 1); qc.invalidateQueries({ queryKey: ['lp'] }); loadSnap(); }
+    if (r.sent) { setTick((x) => x + 1); qc.invalidateQueries({ queryKey: ['lp'] }); loadSnap(true); }
     if (!r.busy) setOnline(r.left === 0 || navigator.onLine);
   };
 
   useEffect(() => {
-    try { const cached = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null'); if (cached && cached.today === p.today) applySnap(cached); } catch { /* abaikan */ }
+    try { const cached = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null'); if (cached && cached.today === p.today) { applySnap(cached); etagRef.current = cached.etag || null; } } catch { /* abaikan */ }
     syncPending().then(() => { loadSnap(); flushQueue(); });
     const h1 = setInterval(loadSnap, 30_000), h2 = setInterval(flushQueue, 8_000);
     const on = () => { setOnline(true); flushQueue(); loadSnap(); }, off = () => setOnline(false);
@@ -448,7 +454,7 @@ export default function LpDoor() {
       } else if (navigator.onLine) {
         // belum ada di data tablet (mis. karyawan baru): tanya server langsung
         const r = await sendScan({ cid: uuid(), qr: text, mode: m, photo, at });
-        show(r, photo); setTick((x) => x + 1); qc.invalidateQueries({ queryKey: ['lp'] }); loadSnap();
+        show(r, photo); setTick((x) => x + 1); qc.invalidateQueries({ queryKey: ['lp'] }); loadSnap(true);
       } else {
         await doorQueue.push({ cid: uuid(), qr: text, h, mode: m, at, photo, name: '(tidak dikenal)', kind: 'tidak_dikenal' });
         await syncPending();

@@ -1,5 +1,5 @@
 -- Notifikasi push: langganan per HP, preferensi per karyawan, antrean kirim (dikirim Edge Function "kirim-push").
-create extension if not exists pg_net with schema extensions;
+do $$ begin create extension if not exists pg_net with schema extensions; exception when others then raise notice 'pg_net tidak tersedia: %', sqlerrm; end $$;
 
 create table if not exists push_subscriptions (
   id bigint generated always as identity primary key,

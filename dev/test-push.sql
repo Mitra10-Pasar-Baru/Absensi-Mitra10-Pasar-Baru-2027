@@ -41,3 +41,15 @@ select pg_temp.login(5); select push_unsubscribe('https://push.test/5');
 reset role;
 select pg_temp.check('tanpa langganan tidak antre', (select count(*) from push_outbox o join employees e on e.id=o.employee_id where e.user_id='00000000-0000-0000-0000-000000000005') = 2);
 select 'SEMUA UJI PUSH LULUS';
+-- optimasi 0023 (akun LP dibuat di test-instan)
+select set_config('role','authenticated',false), set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000aa',false);
+select lp_snapshot_v(null)->>'etag' as et \gset
+select pg_temp.check('snapshot sama', (lp_snapshot_v(:'et')->>'same')::boolean);
+select pg_temp.check('snapshot penuh tanpa etag', lp_snapshot_v(null) ? 'employees');
+reset role;
+update scan_log set scanned_at = now() - interval '61 days' where id = (select min(id) from scan_log);
+update scan_log set photo = 'x' where id = (select min(id) from scan_log);
+select pg_temp.check('perawatan hapus foto lama', (maintenance_daily()->>'foto_dihapus')::int >= 1);
+select pg_temp.check('anon tidak bisa push_test', not has_function_privilege('anon', 'push_test()', 'execute'));
+select pg_temp.check('trigger tidak bisa dipanggil', not has_function_privilege('authenticated', 'push_on_request()', 'execute'));
+select 'OPTIMASI LULUS';

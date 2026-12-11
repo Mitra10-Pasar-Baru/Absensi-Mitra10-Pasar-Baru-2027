@@ -6,6 +6,7 @@ import { Home as IHome, CalendarDays, FilePen, CheckCheck, Menu as IMenu, Shield
 import { configured, supabase, rpc, select } from './lib/supabase.js';
 import { useRoute, match, go } from './lib/router.js';
 import { Toaster, Spinner } from './components/ui.jsx';
+import Guard from './components/Guard.jsx';
 
 import Login from './pages/Login.jsx';
 import Activate, { PENDING_CLAIM } from './pages/Activate.jsx';
@@ -15,11 +16,13 @@ import InstallBanner from './components/InstallBanner.jsx';
 import Home from './pages/Home.jsx';
 import MyQR from './pages/MyQR.jsx';
 const Schedule = lazy(() => import('./pages/Schedule.jsx'));
-import Requests, { RequestForm, RequestDetail } from './pages/Requests.jsx';
+const Requests = lazy(() => import('./pages/Requests.jsx'));
+const RequestForm = lazy(() => import('./pages/Requests.jsx').then((m) => ({ default: m.RequestForm })));
+const RequestDetail = lazy(() => import('./pages/Requests.jsx').then((m) => ({ default: m.RequestDetail })));
 const Approvals = lazy(() => import('./pages/Approvals.jsx'));
 const ApprovalScan = lazy(() => import('./pages/Approvals.jsx').then((m) => ({ default: m.ApprovalScan })));
 const ApprovalDetail = lazy(() => import('./pages/Approvals.jsx').then((m) => ({ default: m.ApprovalDetail })));
-import Team from './pages/Team.jsx';
+const Team = lazy(() => import('./pages/Team.jsx'));
 const Report = lazy(() => import('./pages/Report.jsx'));
 const LpPintu = lazy(() => import('./pages/LpPintu.jsx'));
 const LpDoor = lazy(() => import('./pages/LpDoor.jsx'));
@@ -197,7 +200,7 @@ export default function App() {
   if (profile.lp_pintu && route.path === '/lp') {
     return (
       <Ctx.Provider value={{ profile, shifts: prof.data.shifts, pending: 0, reloadProfile: () => qc.invalidateQueries({ queryKey: ['profile'] }) }}>
-        <Suspense fallback={<Spinner />}><LpDoor /></Suspense><Toaster /><InstallBanner />
+        <Guard><Suspense fallback={<Spinner />}><LpDoor /></Suspense></Guard><Toaster /><InstallBanner />
       </Ctx.Provider>
     );
   }
@@ -218,7 +221,7 @@ export default function App() {
     <Ctx.Provider value={ctx}>
       <div class={`mx-auto min-h-screen pb-20 ${wide ? 'max-w-6xl' : 'max-w-xl'}`}>
         <main>
-          {Page ? <Suspense fallback={<Spinner />}><Page params={params} query={route.query} /></Suspense> : (
+          {Page ? <Guard key={route.path}><Suspense fallback={<Spinner />}><Page params={params} query={route.query} /></Suspense></Guard> : (
             <Centered title="Halaman tidak tersedia">
               <p class="text-base-content/60">Halaman ini tidak ada atau tidak sesuai peran Anda.</p>
               <a class="btn btn-primary mt-4 w-full" href="#/">Ke Beranda</a>

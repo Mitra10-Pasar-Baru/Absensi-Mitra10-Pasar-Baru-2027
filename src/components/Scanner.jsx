@@ -1,13 +1,62 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 import { CameraOff } from 'lucide-preact';
 import { DEMO } from '../lib/supabase.js';
 import { DemoScan } from '../demo/DemoScan.jsx';
 
 let seq = 0;
 
+// Pembaca QR bawaan browser (Chrome Android/tablet): cepat & tanpa unduhan tambahan.
+let nativeOk;
+async function hasNative() {
+  if (nativeOk !== undefined) return nativeOk;
+  try { nativeOk = 'BarcodeDetector' in window && (await window.BarcodeDetector.getSupportedFormats()).includes('qr_code'); }
+  catch { nativeOk = false; }
+  return nativeOk;
+}
+
+const camMsg = (e) => DEMO ? 'Kamera tidak tersedia di simulasi. Pilih QR di bawah untuk meniru scan.' : /NotAllowed|Permission/i.test(String(e && (e.name || e)))
+  ? 'Izin kamera ditolak. Buka pengaturan browser dan izinkan kamera untuk situs ini.'
+  : 'Kamera tidak bisa dibuka. Pastikan perangkat punya kamera dan halaman dibuka lewat https.';
+
+/** Mesin bawaan: getUserMedia + BarcodeDetector. Mengembalikan objek kendali { stop, pause, resume }. */
+async function startNative(host, camera, getFps, onText) {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: camera, width: { ideal: 1280 }, height: { ideal: 720 } } });
+  const video = document.createElement('video');
+  video.setAttribute('playsinline', ''); video.muted = true; video.srcObject = stream;
+  host.appendChild(video);
+  await video.play().catch(() => {});
+  const det = new window.BarcodeDetector({ formats: ['qr_code'] });
+  let run = true, paused = false, t = 0;
+  const loop = async () => {
+    if (!run) return;
+    if (!paused && video.readyState >= 2) {
+      try { const r = await det.detect(video); if (run && !paused && r.length && r[0].rawValue) onText(r[0].rawValue); } catch { /* bingkai belum siap */ }
+    }
+    if (run) t = setTimeout(loop, 1000 / Math.max(1, getFps()));
+  };
+  loop();
+  return {
+    stop: () => { run = false; clearTimeout(t); stream.getTracks().forEach((k) => k.stop()); video.remove(); },
+    pause: () => { paused = true; },
+    resume: () => { paused = false; },
+  };
+}
+
+/** Cadangan untuk browser tanpa pembaca bawaan (mis. iPhone lama): pustaka html5-qrcode, dimuat saat perlu. */
+async function startLib(hostId, camera, fps, getFps, onText) {
+  const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import('html5-qrcode');
+  const s = new Html5Qrcode(hostId, { formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE], verbose: false });
+  s.getTimeoutFps = () => 1000 / Math.max(1, getFps());
+  await s.start({ facingMode: camera }, { fps, disableFlip: false }, onText, () => {});
+  return {
+    stop: () => { const st = s.getState && s.getState(); (st === 2 || st === 3 ? s.stop() : Promise.resolve()).catch(() => {}).finally(() => { try { s.clear(); } catch { /* bersih */ } }); },
+    pause: () => { try { if (s.getState() === 2) s.pause(true); } catch { /* belum siap */ } },
+    resume: () => { try { if (s.getState() === 3) s.resume(); } catch { /* belum siap */ } },
+  };
+}
+
 /**
- * Kamera pemindai QR (html5-qrcode).
+ * Kamera pemindai QR: pembaca bawaan browser bila ada, cadangan html5-qrcode.
  * camera: 'user' (kamera depan, dipakai di semua scan) | 'environment' (kamera belakang)
  * onScan(text, videoEl) dipanggil setiap QR terbaca.
  */
@@ -21,35 +70,26 @@ export default function Scanner({ camera = 'user', demo = 'employees', onScan, p
   fpsNow.current = fps;
   const [err, setErr] = useState(null);
 
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+
   useEffect(() => {
     let stopped = false;
-    const s = new Html5Qrcode(id.current, { formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE], verbose: false });
-    scanner.current = s;
-    s.getTimeoutFps = () => 1000 / Math.max(1, fpsNow.current);
-    s.start(
-      { facingMode: camera },
-      { fps, disableFlip: false },
-      (text) => cb.current && cb.current(text, box.current && box.current.querySelector('video')),
-      () => {},
-    ).catch((e) => {
-      if (stopped) return;
-      setErr(DEMO ? 'Kamera tidak tersedia di simulasi. Pilih QR di bawah untuk meniru scan.' : /NotAllowed|Permission/i.test(String(e))
-        ? 'Izin kamera ditolak. Buka pengaturan browser dan izinkan kamera untuk situs ini.'
-        : 'Kamera tidak bisa dibuka. Pastikan perangkat punya kamera dan halaman dibuka lewat https.');
-    });
-    return () => {
-      stopped = true;
-      const st = s.getState && s.getState();
-      (st === 2 || st === 3 ? s.stop() : Promise.resolve()).catch(() => {}).finally(() => { try { s.clear(); } catch { /* sudah bersih */ } });
-    };
+    const host = document.getElementById(id.current);
+    const onText = (text) => cb.current && cb.current(text, box.current && box.current.querySelector('video'));
+    const getFps = () => fpsNow.current;
+    (async () => {
+      const ctl = (await hasNative()) ? await startNative(host, camera, getFps, onText) : await startLib(id.current, camera, fps, getFps, onText);
+      if (stopped) { ctl.stop(); return; }
+      scanner.current = ctl;
+      if (pausedRef.current) ctl.pause();
+    })().catch((e) => { if (!stopped) setErr(camMsg(e)); });
+    return () => { stopped = true; if (scanner.current) { scanner.current.stop(); scanner.current = null; } };
   }, [camera]);
 
   useEffect(() => {
-    const s = scanner.current; if (!s || !s.getState) return;
-    try {
-      if (paused && s.getState() === 2) s.pause(true);
-      if (!paused && s.getState() === 3) s.resume();
-    } catch { /* belum siap */ }
+    const s = scanner.current; if (!s) return;
+    if (paused) s.pause(); else s.resume();
   }, [paused]);
 
   const view = (

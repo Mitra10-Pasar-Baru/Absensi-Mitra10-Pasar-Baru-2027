@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @plugin "daisyui" {
   themes: mitra --default; /* selalu terang (latar putih), juga saat HP memakai mode gelap */
+  /* Komponen yang tidak dipakai tidak ikut dimuat (CSS lebih ringan). */
+  exclude: breadcrumbs, carousel, chat, countdown, diff, divider, drawer, dropdown, fab, fileinput, filter, footer, hero, kbd, mask, mockup, pagination, progress, radialprogress, range, rating, skeleton, stack, swap, timeline, tooltip, validator;
 }
 @plugin "daisyui/theme" {
   name: "mitra";
