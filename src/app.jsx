@@ -10,6 +10,7 @@ import { Toaster, Spinner } from './components/ui.jsx';
 import Login from './pages/Login.jsx';
 import Activate, { PENDING_CLAIM } from './pages/Activate.jsx';
 import { Forgot } from './pages/Login.jsx';
+import InstallBanner from './components/InstallBanner.jsx';
 
 import Home from './pages/Home.jsx';
 import MyQR from './pages/MyQR.jsx';
@@ -172,7 +173,7 @@ export default function App() {
   if (route.path.startsWith('/kiosk')) return configured ? <Suspense fallback={<Spinner />}><Kiosk query={route.query} /><Toaster /></Suspense> : <NotConfigured />;
   if (!configured) return <NotConfigured />;
   if (session === undefined) return <Spinner />;
-  if (!session) return <>{route.path === '/aktivasi' ? <Activate query={route.query} /> : route.path === '/lupa' ? <Forgot /> : <Login />}<Toaster /></>;
+  if (!session) return <>{route.path === '/aktivasi' ? <Activate query={route.query} /> : route.path === '/lupa' ? <Forgot /> : <Login />}<Toaster /><InstallBanner /></>;
   if (prof.isLoading) return <Spinner />;
   if (prof.error || !profile) {
     return <NotLinked err={prof.error} />;
@@ -185,7 +186,7 @@ export default function App() {
   if (profile.lp_pintu && route.path === '/lp') {
     return (
       <Ctx.Provider value={{ profile, shifts: prof.data.shifts, pending: 0, reloadProfile: () => qc.invalidateQueries({ queryKey: ['profile'] }) }}>
-        <Suspense fallback={<Spinner />}><LpDoor /></Suspense><Toaster />
+        <Suspense fallback={<Spinner />}><LpDoor /></Suspense><Toaster /><InstallBanner />
       </Ctx.Provider>
     );
   }
@@ -216,6 +217,7 @@ export default function App() {
         {route.path !== '/admin/kartu' && route.path !== '/admin/slip' && <Tabs path={route.path} profile={profile} pending={pending} />}
       </div>
       <Toaster />
+      <InstallBanner />
     </Ctx.Provider>
   );
 }

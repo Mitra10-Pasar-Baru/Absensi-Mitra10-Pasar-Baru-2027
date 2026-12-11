@@ -5,6 +5,9 @@ import { queryClient } from './lib/query.js';
 import App from './app.jsx';
 import './styles.css';
 
+// Simpan prompt pasang aplikasi sedini mungkin (dipakai banner "Tambahkan ke layar utama").
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__bip = e; });
+
 render(<QueryClientProvider client={queryClient}><App /></QueryClientProvider>, document.getElementById('app'));
 
 if (import.meta.env.VITE_DEMO === '1') import('./demo/DemoBar.jsx').then((m) => m.mount());
