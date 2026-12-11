@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { makeFetch } from './bridge.js';
 
 // Mode demo (npm run build:demo): database contoh berjalan di browser, tanpa Supabase.
 export const DEMO = import.meta.env.VITE_DEMO === '1';
@@ -9,7 +10,7 @@ export const EMAIL_DOMAIN = import.meta.env.VITE_LOGIN_EMAIL_DOMAIN || 'karyawan
 
 export const configured = Boolean(url && key);
 export const supabase = configured
-  ? createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'absensi-auth' }, ...(import.meta.env.VITE_DEMO === '1' ? { global: { fetch: demoFetch } } : {}) })
+  ? createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'absensi-auth' }, global: { fetch: import.meta.env.VITE_DEMO === '1' ? demoFetch : makeFetch(url, key) } })
   : null;
 
 export const nikToEmail = (nik) => `${String(nik).trim().toLowerCase()}@${EMAIL_DOMAIN}`;

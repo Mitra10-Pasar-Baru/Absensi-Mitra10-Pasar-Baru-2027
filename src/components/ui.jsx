@@ -1,3 +1,4 @@
+import { isBridge } from '../lib/bridge.js';
 import { useEffect, useState } from 'preact/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Loader2, RefreshCw, X } from 'lucide-preact';
@@ -82,7 +83,9 @@ export function Toaster() {
  * const [data, error, reload, loading] = useData(['kunci', ...], fn)
  */
 export function useData(key, fn, opts = {}) {
-  const q = useQuery({ queryKey: key, queryFn: fn, ...opts });
+  // Lewat jembatan Google: polling diperlambat 2x agar hemat kuota Apps Script.
+  const o = isBridge() && typeof opts.refetchInterval === 'number' ? { ...opts, refetchInterval: opts.refetchInterval * 2 } : opts;
+  const q = useQuery({ queryKey: key, queryFn: fn, ...o });
   return [q.data, q.error, () => q.refetch(), q.isLoading, q];
 }
 
