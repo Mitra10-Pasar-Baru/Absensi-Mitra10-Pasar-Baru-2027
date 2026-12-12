@@ -474,7 +474,11 @@ export default function LpDoor() {
       const st = stateRef.current;
       let h = null;
       try { h = crypto.subtle ? await sha256(text) : null; } catch { h = null; }
-      const e = st && h ? st.byHash[h] : null;
+      let e = st && h ? st.byHash[h] : null;
+      // ID card berisi NIK dengan angka 0 di depan (012345) sedangkan data tanpa 0 (12345)
+      if (!e && st && h && /^0+\d+$/.test(text.trim())) {
+        try { const h0 = await sha256(text.trim().replace(/^0+/, '')); e = st.byHash[h0] || null; } catch { /* abaikan */ }
+      }
       if (e) {
         // keputusan instan dari data di tablet, kirim di latar belakang
         const r = decide(st, e, m, Date.parse(at));
