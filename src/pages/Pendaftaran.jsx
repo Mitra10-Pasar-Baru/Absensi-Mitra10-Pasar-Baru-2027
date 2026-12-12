@@ -88,13 +88,16 @@ function Detail({ id, onClose }) {
                 <select class="select select-sm mt-1 w-full" value={fix.department} onChange={(e) => setFix({ ...fix, department: e.currentTarget.value })}>{opt.departments.map((d) => <option>{d}</option>)}</select></label>
               <label class="text-xs font-semibold">Jabatan
                 <select class="select select-sm mt-1 w-full" value={fix.role} onChange={(e) => setFix({ ...fix, role: e.currentTarget.value })}><option value="staff">Staff</option><option value="team_leader">Team Leader</option></select></label>
-              {sales ? (<>
+              {sales && !opt.auto.Sales[fix.role].brand ? (<>
                 <label class="text-xs font-semibold">Zona
                   <select class="select select-sm mt-1 w-full" value={fix.zone} onChange={(e) => setFix({ ...fix, zone: e.currentTarget.value })}><option value="">Pilih zona</option>{opt.zones.map((z) => <option>{z}</option>)}</select></label>
                 <label class="text-xs font-semibold">Brand
                   <input class="input input-sm mt-1 w-full" list="reg-brands" maxLength={60} value={fix.brand} onInput={(e) => setFix({ ...fix, brand: e.currentTarget.value })} /></label>
                 <datalist id="reg-brands">{opt.brands.map((b) => <option value={b.brand} />)}</datalist>
-              </>) : <div class="text-xs text-base-content/60">Zona, brand & kategori otomatis mengikuti bagian {fix.department}: {opt.auto[fix.department][fix.role].zone || '–'} · {opt.auto[fix.department][fix.role].brand || '–'} · {opt.auto[fix.department][fix.role].category || '–'}</div>}
+              </>) : sales ? (
+                <label class="text-xs font-semibold">Zona (brand otomatis: {opt.auto.Sales[fix.role].brand})
+                  <select class="select select-sm mt-1 w-full" value={fix.zone} onChange={(e) => setFix({ ...fix, zone: e.currentTarget.value })}><option value="">Pilih zona</option>{opt.zones.map((z) => <option>{z}</option>)}</select></label>
+              ) : <div class="text-xs text-base-content/60">Zona, brand & kategori otomatis mengikuti bagian {fix.department}: {opt.auto[fix.department][fix.role].zone || '–'} · {opt.auto[fix.department][fix.role].brand || '–'} · {opt.auto[fix.department][fix.role].category || '–'}</div>}
               <label class="text-xs font-semibold">Atasan langsung
                 <select class="select select-sm mt-1 w-full" value={fix.supervisor_id} onChange={(e) => setFix({ ...fix, supervisor_id: e.currentTarget.value })}>
                   {opt.supervisors.map((s) => <option value={s.id}>{s.name} · {s.role === 'team_leader' ? `TL ${s.department || ''}` : s.role === 'manager' ? 'Manager' : 'Store Manager'}</option>)}

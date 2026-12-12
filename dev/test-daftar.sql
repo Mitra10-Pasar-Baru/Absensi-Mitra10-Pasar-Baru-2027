@@ -72,3 +72,10 @@ set role anon;
 select pg_temp.check('status ditolak + alasan', reg_status(:'tok2')->>'status' = 'rejected' and reg_status(:'tok2')->>'reason' like 'Bukan%');
 reset role;
 select 'SEMUA UJI DAFTAR LULUS';
+-- Sales TL: brand otomatis
+set role anon;
+select pg_temp.check('opsi: sales TL brand otomatis', reg_options()->'auto'->'Sales'->'team_leader'->>'brand' = 'Team Leader Comm');
+select reg_submit(jsonb_build_object('nik','2410700','name','Tono','department','Sales','role','team_leader','zone','ZONA 2','brand','asal','supervisor_id', :'dewi'))->>'token' as tok3 \gset
+select pg_temp.check('sales TL brand diisi otomatis', reg_status(:'tok3')->>'brand' = 'Team Leader Comm');
+reset role;
+select 'UJI SALES TL LULUS';

@@ -125,13 +125,14 @@ export default function Daftar({ query = {} }) {
   const sales = f.department === 'Sales';
   const nikOk = NIK_RE.test(f.nik.trim());
   const blocked = chk && (chk.state === 'terdaftar' || chk.state === 'menunggu');
-  const ready = nikOk && !blocked && f.name.trim().length >= 2 && f.department && f.role && f.sup && (!sales || (f.zone && f.brand.trim()));
+  const pickBrand = sales && !(auto && auto.brand);
+  const ready = nikOk && !blocked && f.name.trim().length >= 2 && f.department && f.role && f.sup && (!sales || (f.zone && (!pickBrand || f.brand.trim())));
   const mine = prev.find((x) => x.nik.toUpperCase() === f.nik.trim().toUpperCase());
 
   const submit = async () => {
     setBusy(true); setMsg(null);
     try {
-      const r = await rpc('reg_submit', { p: { nik: f.nik.trim(), name: f.name, department: f.department, role: f.role, zone: f.zone || null, brand: f.brand || null, supervisor_id: f.sup.id } });
+      const r = await rpc('reg_submit', { p: { nik: f.nik.trim(), name: f.name, department: f.department, role: f.role, zone: f.zone || null, brand: pickBrand ? f.brand || null : null, supervisor_id: f.sup.id } });
       remember(r.token, f.nik.trim().toUpperCase(), f.name.trim());
       location.hash = `/daftar/status?t=${r.token}`;
     } catch (e) { setMsg(e.message); }
@@ -184,7 +185,8 @@ export default function Daftar({ query = {} }) {
           <div><Lbl t="Jabatan" /><Chips items={ROLES} value={f.role} onPick={(r) => setF((x) => ({ ...x, role: r, sup: x.role === r ? x.sup : null }))} /></div>
           {f.department && (sales ? (<>
             <div><Lbl t="Zona" /><Chips items={opt.zones.map((z) => [z, z])} value={f.zone} onPick={(z) => set('zone', z)} /></div>
-            <div><Lbl t="Brand" hint="Brand / principal yang Anda pegang" /><Pick v={f.brand} ph="Pilih brand" onClick={() => setSheet('brand')} /></div>
+            {f.role && (pickBrand ? <div><Lbl t="Brand" hint="Brand / principal yang Anda pegang" /><Pick v={f.brand} ph="Pilih brand" onClick={() => setSheet('brand')} /></div>
+              : <div><Lbl t="Brand" /><Auto v={auto.brand} why="Mengikuti bagian & jabatan" /></div>)}
           </>) : f.role && (<>
             <div><Lbl t="Zona" /><Auto v={auto.zone} why={`Mengikuti bagian ${f.department}`} /></div>
             <div><Lbl t="Brand" /><Auto v={auto.brand} why="Mengikuti bagian & jabatan" /></div>
