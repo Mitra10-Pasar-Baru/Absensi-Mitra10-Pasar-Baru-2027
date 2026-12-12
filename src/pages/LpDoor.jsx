@@ -52,8 +52,8 @@ function Clock() {
   useEffect(() => { const h = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(h); }, []);
   return (
     <div class="shrink-0 text-right leading-tight">
-      <b class="font-mono text-xl tabular-nums sm:text-2xl">{now.toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false })}</b>
-      <div class="hidden text-xs opacity-85 sm:block">{fmtDateLong(now)}</div>
+      <b class="font-mono text-xl tabular-nums sm:text-2xl pendek:text-xl">{now.toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false })}</b>
+      <div class="hidden text-xs opacity-85 sm:block pendek:hidden">{fmtDateLong(now)}</div>
     </div>
   );
 }
@@ -101,7 +101,7 @@ function izinText(list, type) {
 function ResultCard({ r }) {
   if (!r) {
     return (
-      <div class="flex h-11 shrink-0 items-center gap-2 rounded-xl border border-dashed border-base-300 bg-base-100 px-3 text-xs text-base-content/60">
+      <div class="flex h-11 shrink-0 items-center gap-2 rounded-xl border border-dashed border-base-300 bg-base-100 px-3 text-xs text-base-content/60 pendek:hidden">
         <QrCode size={16} class="shrink-0" /><span class="truncate">Pilih jenis scan, lalu tunjukkan QR (HP / ID card) ke kamera</span>
       </div>
     );
@@ -110,7 +110,7 @@ function ResultCard({ r }) {
   const [border, badge, soft] = TONE[tone];
   const person = r.name && r.status !== 'tidak_dikenal';
   return (
-    <div class={`rounded-2xl border-2 bg-base-100 p-4 ${border}`}>
+    <div class={`rounded-2xl border-2 bg-base-100 p-4 pendek:p-2.5 ${border}`}>
       <div class="flex items-center gap-3">
         {r.photo ? <img class="h-14 w-14 shrink-0 -scale-x-100 rounded-full object-cover" src={r.photo} alt="" />
           : <div class={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-lg font-extrabold ${soft}`}>{person ? initials(r.name) : '?'}</div>}
@@ -207,27 +207,27 @@ function AbsensiTab({ rows, exits, q }) {
     return [`${l}${r.late > 0 ? ` ${r.late} mnt` : ''}`, k];
   };
   return (<>
-    <div class="mb-2 flex flex-wrap gap-1.5">
+    <div class="mb-2 flex flex-wrap gap-1.5 pendek:mb-1 pendek:flex-nowrap pendek:overflow-x-auto">
       {Object.entries(ABS_F).map(([k, [l, fn]]) => {
         const n = rows.filter(fn).length;
         return (
-          <button type="button" onClick={() => setF(k)} class={`inline-flex items-center gap-1 rounded-full border-[1.5px] px-2.5 py-1 text-xs font-semibold ${f === k ? 'border-primary bg-primary/10 text-primary' : 'border-base-300 bg-base-100'}`}>
+          <button type="button" onClick={() => setF(k)} class={`inline-flex shrink-0 items-center gap-1 rounded-full border-[1.5px] px-2.5 py-1 text-xs font-semibold pendek:py-0.5 ${f === k ? 'border-primary bg-primary/10 text-primary' : 'border-base-300 bg-base-100'}`}>
             {l} <b class={`text-sm ${f !== k && n ? tone[k] || '' : ''}`}>{n}</b></button>
         );
       })}
     </div>
-    <div class="rounded-2xl bg-base-100 px-4 pb-2 text-sm">
-      <div class="grid grid-cols-[1.8fr_1.3fr_1.2fr_1.4fr] gap-2 border-b border-base-300 py-2 text-xs font-bold text-base-content/60">
+    <div class="rounded-2xl bg-base-100 px-4 pb-2 text-sm pendek:px-2.5 pendek:text-[13px]">
+      <div class="sticky top-0 z-[1] grid grid-cols-[1.8fr_1.3fr_1.2fr_1.4fr] gap-2 border-b border-base-300 bg-base-100 py-2 text-xs font-bold text-base-content/60 pendek:grid-cols-[2.2fr_1fr_1fr_1.2fr] pendek:py-1">
         <span>NAMA KARYAWAN</span><span>SHIFT</span><span>MASUK – PULANG</span><span>STATUS</span>
       </div>
       {people.length ? people.map((r) => {
         const [l, k] = status(r);
         return (
-          <div class="grid grid-cols-[1.8fr_1.3fr_1.2fr_1.4fr] items-center gap-2 border-b border-base-200 py-1.5 last:border-0">
-            <span class="min-w-0"><b class="block truncate">{r.name}</b><span class="text-xs text-base-content/50">{r.department || '–'}</span></span>
-            <span class="text-xs">{shiftText(r)}</span>
+          <div class="grid grid-cols-[1.8fr_1.3fr_1.2fr_1.4fr] items-center gap-2 border-b border-base-200 py-1.5 last:border-0 pendek:grid-cols-[2.2fr_1fr_1fr_1.2fr] pendek:py-1 pendek:leading-tight">
+            <span class="min-w-0"><b class="block truncate">{r.name}</b><span class="block truncate text-xs text-base-content/50">{r.department || '–'}</span></span>
+            <span class="text-xs"><span class="pendek:hidden">{shiftText(r)}</span><span class="hidden whitespace-nowrap pendek:inline">{r.shift_name ? `${r.shift_name}${r.start ? ` ${fmtTime(r.start)}` : ''}` : 'Tanpa jadwal'}</span></span>
             <span>{r.check_in ? `${fmtTime(r.check_in)} – ${r.check_out ? fmtTime(r.check_out) : '…'}` : '–'}</span>
-            <span><span class={`badge badge-soft h-auto whitespace-normal py-1 text-left font-bold ${k}`}>{l}</span></span>
+            <span><span class={`badge badge-soft h-auto whitespace-normal py-1 text-left font-bold pendek:badge-sm pendek:py-0.5 ${k}`}>{l}</span></span>
           </div>
         );
       }) : <p class="py-6 text-center text-base-content/50">Tidak ada karyawan.</p>}
@@ -297,6 +297,14 @@ export default function LpDoor() {
   const [mode, setMode] = useState('absen');
   const activeAt = useRef(Date.now());
   const [power, setPower] = useState('aktif'); // aktif | hemat | tidur
+  // Layar pendek (tablet 8" mendatar): kamera lebih kecil agar daftar karyawan muat lebih banyak.
+  const [short, setShort] = useState(() => matchMedia('(orientation: landscape) and (max-height: 720px)').matches);
+  useEffect(() => {
+    const mq = matchMedia('(orientation: landscape) and (max-height: 720px)');
+    const on = () => setShort(mq.matches);
+    mq.addEventListener ? mq.addEventListener('change', on) : mq.addListener(on);
+    return () => (mq.removeEventListener ? mq.removeEventListener('change', on) : mq.removeListener(on));
+  }, []);
   const [visible, setVisible] = useState(document.visibilityState !== 'hidden');
   const wakeUp = () => { activeAt.current = Date.now(); setPower('aktif'); };
   useEffect(() => {
@@ -413,12 +421,22 @@ export default function LpDoor() {
     try { const cached = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null'); if (cached && cached.today === p.today) { applySnap(cached); etagRef.current = cached.etag || null; } } catch { /* abaikan */ }
     syncPending().then(() => { loadSnap(); flushQueue(); });
     const h1 = setInterval(loadSnap, 30_000), h2 = setInterval(flushQueue, 8_000);
+    // Muat ulang otomatis sekali sehari pukul 03.00–04.59 (memori tablet segar & versi aplikasi terbaru), hanya bila tidak ada scan yang menunggu dikirim.
+    const h3 = setInterval(() => {
+      const jam = Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', hour12: false }));
+      const hari = new Date().toLocaleDateString('sv', { timeZone: 'Asia/Jakarta' });
+      let last = ''; try { last = localStorage.getItem('lp-muat-ulang') || ''; } catch { /* abaikan */ }
+      if (jam >= 3 && jam < 5 && last !== hari && (pendingRef.current || []).length === 0 && navigator.onLine) {
+        try { localStorage.setItem('lp-muat-ulang', hari); } catch { /* abaikan */ }
+        location.reload();
+      }
+    }, 10 * 60_000);
     const on = () => { setOnline(true); flushQueue(); loadSnap(); }, off = () => setOnline(false);
     addEventListener('online', on); addEventListener('offline', off);
     let lock;
     const wake = () => navigator.wakeLock && navigator.wakeLock.request('screen').then((l) => { lock = l; }).catch(() => {});
     wake(); document.addEventListener('visibilitychange', wake);
-    return () => { clearInterval(h1); clearInterval(h2); removeEventListener('online', on); removeEventListener('offline', off); document.removeEventListener('visibilitychange', wake); lock && lock.release(); };
+    return () => { clearInterval(h1); clearInterval(h2); clearInterval(h3); removeEventListener('online', on); removeEventListener('offline', off); document.removeEventListener('visibilitychange', wake); lock && lock.release(); };
   }, []);
 
   const show = (r, photo) => {
@@ -478,9 +496,9 @@ export default function LpDoor() {
         </button>
       )}
       <header class="noprint shrink-0">
-        <div class="flex h-16 items-center gap-2 bg-primary px-3 text-primary-content sm:gap-4 sm:px-5">
+        <div class="flex h-16 items-center gap-2 bg-primary px-3 text-primary-content sm:gap-4 sm:px-5 pendek:h-11">
           <span class="shrink-0 rounded-lg bg-white px-2 py-1 text-base font-black text-primary sm:px-2.5 sm:text-lg">MITRA<span class="text-error">10</span></span>
-          <div class="min-w-0 leading-tight"><div class="hidden text-[11px] tracking-[0.15em] opacity-85 md:block">PINTU KARYAWAN · PASAR BARU</div><b class="block truncate text-sm sm:text-base">LP-PK<span class="hidden sm:inline"> · Scan &amp; Rekap</span></b></div>
+          <div class="min-w-0 leading-tight"><div class="hidden text-[11px] tracking-[0.15em] opacity-85 md:block pendek:hidden">PINTU KARYAWAN · PASAR BARU</div><b class="block truncate text-sm sm:text-base">LP-PK<span class="hidden sm:inline"> · Scan &amp; Rekap</span></b></div>
           <div class="ml-auto"><Clock /></div>
           {pending.length > 0 && <span class="badge badge-sm badge-warning font-bold" title="Scan tersimpan di tablet, dikirim otomatis"><CloudUpload size={12} /> {pending.length}<span class="hidden md:inline"> scan menunggu dikirim</span></span>}
           <span class={`badge badge-sm font-bold ${online ? 'badge-success' : 'badge-error'}`} title={snapAt ? `Data tablet diperbarui ${fmtTime(new Date(snapAt))}` : 'Memuat data tablet…'}>{online ? <Wifi size={12} /> : <WifiOff size={12} />}<span class="hidden sm:inline"> {online ? 'Online' : 'Offline'}</span></span>
@@ -499,23 +517,23 @@ export default function LpDoor() {
           </div>
         )}
       </header>
-      <main class="grid min-h-0 flex-1 gap-4 overflow-auto p-3 sm:p-4 duo:grid-cols-[minmax(340px,500px)_1fr] duo:overflow-hidden">
-        <section class="flex min-w-0 flex-col gap-3 duo:min-h-0">
+      <main class="grid min-h-0 flex-1 gap-4 overflow-auto p-3 sm:p-4 duo:grid-cols-[minmax(340px,500px)_1fr] duo:overflow-hidden pendek:grid-cols-[minmax(270px,320px)_1fr] pendek:gap-2 pendek:p-2">
+        <section class="flex min-w-0 flex-col gap-3 duo:min-h-0 pendek:gap-2">
           <div class="relative">
             {visible && power !== 'tidur'
-              ? <Scanner camera="user" onScan={onScan} hint="Arahkan QR karyawan ke kamera" height={210} fps={power === 'hemat' ? 4 : 15} />
-              : <div class="flex h-[210px] flex-col items-center justify-center gap-2 rounded-box bg-neutral text-neutral-content"><Moon size={28} /><b>Kamera istirahat</b><span class="text-sm opacity-80">Ketuk layar untuk scan</span></div>}
+              ? <Scanner camera="user" onScan={onScan} hint="Arahkan QR karyawan ke kamera" height={short ? 150 : 210} fps={power === 'hemat' ? 4 : 8} lite />
+              : <div class="flex h-[210px] pendek:h-[150px] flex-col items-center justify-center gap-2 rounded-box bg-neutral text-neutral-content"><Moon size={28} /><b>Kamera istirahat</b><span class="text-sm opacity-80">Ketuk layar untuk scan</span></div>}
             {power === 'hemat' && <span class="pointer-events-none absolute right-3 top-3 z-10 inline-flex items-center gap-1 rounded-md bg-success px-2 py-1 text-xs font-bold text-success-content"><Leaf size={12} /> Hemat daya</span>}
             <span class="pointer-events-none absolute left-3 top-3 z-10 rounded-md bg-primary px-2 py-1 text-xs font-bold text-primary-content">Mode: {MODE_LABEL[mode]}</span>
           </div>
           <div>
-            <div class="mb-1.5 text-xs font-bold tracking-wide text-base-content/60">PILIH JENIS SCAN</div>
+            <div class="mb-1.5 text-xs font-bold tracking-wide text-base-content/60 pendek:hidden">PILIH JENIS SCAN</div>
             <div class="grid grid-cols-3 gap-2" role="group" aria-label="Jenis scan">
               {MODES.map(([k, l, d, I]) => (
                 <button type="button" aria-pressed={mode === k} onClick={() => { setMode(k); last.current = { text: '', t: 0, mode: '' }; }}
-                  class={`flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-xl border-2 ${mode === k ? 'border-primary bg-primary text-primary-content' : 'border-base-300 bg-base-100'}`}>
+                  class={`flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-xl border-2 pendek:min-h-11 pendek:py-1 ${mode === k ? 'border-primary bg-primary text-primary-content' : 'border-base-300 bg-base-100'}`}>
                   <I size={20} class={mode === k ? 'text-warning' : 'text-primary'} />
-                  <b class="text-sm">{l}</b><span class={`text-[11px] ${mode === k ? 'opacity-85' : 'text-base-content/60'}`}>{d}</span>
+                  <b class="text-sm">{l}</b><span class={`text-[11px] pendek:hidden ${mode === k ? 'opacity-85' : 'text-base-content/60'}`}>{d}</span>
                 </button>
               ))}
             </div>
@@ -523,7 +541,7 @@ export default function LpDoor() {
           <ResultCard r={result} />
           <Recent tick={tick} pending={pending} />
         </section>
-        <section class="flex min-w-0 flex-col gap-3 duo:min-h-0">
+        <section class="flex min-w-0 flex-col gap-3 duo:min-h-0 pendek:gap-1.5">
           <div class="flex items-center gap-1 overflow-x-auto rounded-xl bg-base-300/60 p-1">
             {TABS.map(([k, l, I]) => {
               const cnt = k === 'absen' ? (fr ? `${fr.filter((r) => r.check_in).length}/${fr.filter((r) => r.is_work).length}` : null)

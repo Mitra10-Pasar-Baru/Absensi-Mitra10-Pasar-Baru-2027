@@ -19,8 +19,10 @@ const camMsg = (e) => DEMO ? 'Kamera tidak tersedia di simulasi. Pilih QR di baw
   : 'Kamera tidak bisa dibuka. Pastikan perangkat punya kamera dan halaman dibuka lewat https.';
 
 /** Mesin bawaan: getUserMedia + BarcodeDetector. Mengembalikan objek kendali { stop, pause, resume }. */
-async function startNative(host, camera, getFps, onText) {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: camera, width: { ideal: 1280 }, height: { ideal: 720 } } });
+async function startNative(host, camera, getFps, onText, lite) {
+  // lite: resolusi kecil untuk tablet pintu berspesifikasi rendah (lebih ringan, QR ID card tetap terbaca).
+  const size = lite ? { width: { ideal: 640 }, height: { ideal: 480 } } : { width: { ideal: 1280 }, height: { ideal: 720 } };
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: camera, ...size } });
   const video = document.createElement('video');
   video.setAttribute('playsinline', ''); video.muted = true; video.srcObject = stream;
   host.appendChild(video);
@@ -60,7 +62,7 @@ async function startLib(hostId, camera, fps, getFps, onText) {
  * camera: 'user' (kamera depan, dipakai di semua scan) | 'environment' (kamera belakang)
  * onScan(text, videoEl) dipanggil setiap QR terbaca.
  */
-export default function Scanner({ camera = 'user', demo = 'employees', onScan, paused = false, hint, height = 300, fps = 8 }) {
+export default function Scanner({ camera = 'user', demo = 'employees', onScan, paused = false, hint, height = 300, fps = 8, lite = false }) {
   const id = useRef(`qr-reader-${++seq}`);
   const box = useRef();
   const scanner = useRef();
@@ -81,7 +83,7 @@ export default function Scanner({ camera = 'user', demo = 'employees', onScan, p
     (async () => {
       let ctl = null;
       if (await hasNative()) {
-        try { ctl = await startNative(host, camera, getFps, onText); }
+        try { ctl = await startNative(host, camera, getFps, onText, lite); }
         catch (e) { if (/NotAllowed|Permission/i.test(String(e && (e.name || e)))) throw e; } // gagal lain: pakai cadangan
       }
       if (!ctl && !stopped) ctl = await startLib(id.current, camera, fps, getFps, onText);
