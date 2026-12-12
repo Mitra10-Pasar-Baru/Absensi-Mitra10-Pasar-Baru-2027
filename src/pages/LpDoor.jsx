@@ -9,6 +9,7 @@ import { buildState, decide, sha256 } from '../lib/doorLocal.js';
 import { fmtTime, fmtDateLong, hhmm, initials } from '../lib/fmt.js';
 import { ErrorBox, Spinner, useData } from '../components/ui.jsx';
 import Scanner, { snapshot } from '../components/Scanner.jsx';
+import QR from '../components/QR.jsx';
 import { Kesesuaian, Izin, ST, shiftText } from './LpPintu.jsx';
 
 // Tablet pintu karyawan untuk akun LP-PK (desain "A revisi", landscape):
@@ -63,7 +64,7 @@ function verdictOf(r) {
   if (!r) return null;
   const t = fmtTime(r.time);
   if (r.status === 'error') return ['bad', 'GAGAL', r.message];
-  if (r.status === 'tidak_dikenal') return ['bad', 'QR TIDAK DIKENAL', 'Bukan QR karyawan. Minta karyawan membuka QR Saya atau memakai ID card.'];
+  if (r.status === 'tidak_dikenal') return ['bad', null, null];
   if (r.status === 'nonaktif') return ['bad', 'KARYAWAN NONAKTIF', r.name || ''];
   if (r.status === 'duplikat') return ['muted', 'SUDAH TERCATAT', 'Scan yang sama baru saja tercatat.'];
   const k = r.kind;
@@ -98,6 +99,20 @@ function izinText(list, type) {
   return 'Menunggu approval';
 }
 
+// QR tidak dikenal: tampilkan QR form daftar (NIK terisi otomatis bila isi QR berupa NIK).
+const NIKISH = /^[A-Za-z0-9._-]{3,30}$/;
+function DaftarQR({ qr }) {
+  const nik = qr && NIKISH.test(qr.trim()) && !/^M10-/i.test(qr.trim()) ? qr.trim() : null;
+  const url = `${location.origin}${location.pathname}#/daftar${nik ? `?nik=${encodeURIComponent(nik)}&dari=pintu` : ''}`;
+  return (
+    <div class="mt-2 flex items-center gap-3 rounded-xl bg-base-200/70 p-2">
+      <QR value={url} size={104} margin={1} bare />
+      <div class="min-w-0 text-[13px] leading-snug"><b>Scan dengan HP Anda</b> untuk isi data diri{nik ? <>. NIK <b>{nik}</b> terisi otomatis.</> : '.'}
+        <div class="mt-0.5 font-bold text-primary">bit.ly/daftar-psb</div><div class="text-[11px] text-base-content/60">Jam scan ini tetap tersimpan.</div></div>
+    </div>
+  );
+}
+
 function ResultCard({ r }) {
   if (!r) {
     return (
@@ -115,11 +130,12 @@ function ResultCard({ r }) {
         {r.photo ? <img class="h-14 w-14 shrink-0 -scale-x-100 rounded-full object-cover" src={r.photo} alt="" />
           : <div class={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-lg font-extrabold ${soft}`}>{person ? initials(r.name) : '?'}</div>}
         <div class="min-w-0 flex-1">
-          <b class="block truncate text-xl">{person ? r.name : 'Tidak dikenal'}</b>
+          <b class="block truncate text-xl">{person ? r.name : r.status === 'tidak_dikenal' ? 'QR belum terdaftar' : 'Tidak dikenal'}</b>
           {person && <div class="truncate text-sm text-base-content/60">{r.nik || ''}{r.department ? ` · ${r.department}` : ''}{r.shift ? ` · ${r.shift} ${fmtTime(r.shift_start)}–${fmtTime(r.shift_end)}` : ''}</div>}
         </div>
         {big && <span class={`shrink-0 rounded-xl px-3 py-2 text-base font-extrabold ${badge}`}>{big}</span>}
       </div>
+      {r.status === 'tidak_dikenal' && <DaftarQR qr={r.qr} />}
       {sub && <div class={`mt-2 text-sm font-semibold ${tone === 'bad' ? 'text-error' : tone === 'warn' ? 'text-warning' : 'text-base-content/70'}`}>{sub}</div>}
       {r.status === 'ok' && (
         <div class="mt-2 grid grid-cols-3 gap-2 text-sm">
@@ -318,7 +334,7 @@ export default function LpDoor() {
   }, []);
   const [result, setResult] = useState(null);
   // Kartu hasil scan tampil 10 detik, lalu kembali ke petunjuk 1 baris (Scan Terakhir terlihat penuh).
-  useEffect(() => { if (!result) return; const h = setTimeout(() => setResult(null), 10_000); return () => clearTimeout(h); }, [result]);
+  useEffect(() => { if (!result) return; const h = setTimeout(() => setResult(null), result.status === 'tidak_dikenal' ? 30_000 : 10_000); return () => clearTimeout(h); }, [result]);
   const [tab, setTab] = useState('absen');
   const [dept, setDept] = useState('');
   const [online, setOnline] = useState(navigator.onLine);
@@ -472,11 +488,11 @@ export default function LpDoor() {
       } else if (navigator.onLine) {
         // belum ada di data tablet (mis. karyawan baru): tanya server langsung
         const r = await sendScan({ cid: uuid(), qr: text, mode: m, photo, at });
-        show(r, photo); setTick((x) => x + 1); qc.invalidateQueries({ queryKey: ['lp'] }); loadSnap(true);
+        show({ ...r, qr: text }, photo); setTick((x) => x + 1); qc.invalidateQueries({ queryKey: ['lp'] }); loadSnap(true);
       } else {
         await doorQueue.push({ cid: uuid(), qr: text, h, mode: m, at, photo, name: '(tidak dikenal)', kind: 'tidak_dikenal' });
         await syncPending();
-        show({ status: 'tidak_dikenal' }, photo);
+        show({ status: 'tidak_dikenal', qr: text }, photo);
       }
     } catch (err2) {
       beep(false);

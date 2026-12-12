@@ -8,7 +8,8 @@ self.addEventListener('push', (e) => {
     icon: 'icon-192.png',
     badge: 'icon-192.png',
     tag: d.tag || undefined,
-    renotify: !!d.tag,
+    renotify: !!d.tag && !d.silent,
+    silent: !!d.silent,
     vibrate: [120, 60, 120],
     data: { url: d.url || '#/' },
   }));

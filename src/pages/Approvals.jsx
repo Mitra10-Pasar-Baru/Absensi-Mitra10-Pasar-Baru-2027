@@ -14,11 +14,13 @@ import { PwResetList } from './PwReset.jsx';
 export default function Approvals() {
   const { profile } = useApp();
   const [list, err, reload] = useData(['approvals'], () => rpc('my_approvals'));
+  const [nreg] = useData(['reg-count'], () => rpc('reg_pending_count'), { refetchInterval: 60_000 });
   return (
     <>
       <Bar title="Approval" />
       <Page>
         <a class="btn btn-primary btn-lg w-full" href="#/approval/scan"><ScanLine size={22} /> Scan QR pengajuan</a>
+        {nreg > 0 && <a class="alert alert-warning alert-soft mt-3 flex text-sm" href="#/pendaftaran"><b>{nreg} pendaftaran karyawan baru</b> menunggu verifikasi · Buka</a>}
         <ErrorBox error={err} onRetry={reload} />
         {!list ? <Spinner /> : (
           <Card class="mt-3">

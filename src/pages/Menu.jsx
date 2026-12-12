@@ -1,4 +1,4 @@
-import { FileUp, QrCode, Users, BarChart3, UserCog, CalendarRange, Tablet, ScrollText, Settings2, LogOut, ChevronRight, ShieldCheck, FileSpreadsheet, Bell, ClipboardList } from 'lucide-preact';
+import { FileUp, QrCode, Users, BarChart3, UserCog, CalendarRange, Tablet, ScrollText, Settings2, LogOut, ChevronRight, ShieldCheck, FileSpreadsheet, Bell, ClipboardList, UserPlus } from 'lucide-preact';
 import { useApp } from '../app.jsx';
 import { supabase } from '../lib/supabase.js';
 import { stopPushForAccount } from '../lib/push.js';
@@ -12,6 +12,7 @@ export default function Menu() {
   ] : [
     ['#/qr', QrCode, 'QR Saya', 'Untuk absen di tablet pintu'],
     ['#/notifikasi', Bell, 'Notifikasi', 'Aktifkan notifikasi di HP ini & pilih jenisnya'],
+    (lead || p.role === 'team_leader') && ['#/pendaftaran', UserPlus, 'Pendaftaran karyawan', 'Verifikasi karyawan yang QR-nya belum terdaftar'],
     lead && ['#/laporan-hari-ini', ClipboardList, 'Laporan hari ini', 'Sesuai jadwal, terlambat, belum scan, tukar shift'],
     lead && ['#/tim', Users, 'Kehadiran tim', 'Siapa yang sudah masuk hari ini'],
     lead && ['#/rekap', BarChart3, 'Rekap absensi', 'Rekap bulanan per karyawan'],

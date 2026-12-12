@@ -44,6 +44,9 @@ const Devices = lazy(() => import('./pages/admin/Devices.jsx'));
 const Audit = lazy(() => import('./pages/admin/Audit.jsx'));
 const Settings = lazy(() => import('./pages/admin/Settings.jsx'));
 const Kiosk = lazy(() => import('./pages/Kiosk.jsx'));
+const Daftar = lazy(() => import('./pages/Daftar.jsx'));
+const DaftarStatus = lazy(() => import('./pages/Daftar.jsx').then((m) => ({ default: m.DaftarStatus })));
+const Pendaftaran = lazy(() => import('./pages/Pendaftaran.jsx'));
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
@@ -64,6 +67,7 @@ const ROUTES = [
   ['/tim', Team, lead],
   ['/belum-datang', BelumDatang, lead],
   ['/laporan-hari-ini', LaporanHariIni, lead],
+  ['/pendaftaran', Pendaftaran, (p) => lead(p) || p.role === 'team_leader'],
   ['/rekap', Report, lead],
   ['/lp', LpPintu, (p) => p.can_lp_report],
   ['/menu', Menu],
@@ -187,9 +191,18 @@ export default function App() {
     queryKey: ['tl-pending'], enabled: !!profile && lead(profile) && profile.role !== 'team_leader', refetchInterval: 60_000,
     queryFn: () => rpc('tl_schedule_pending'),
   });
+  const regp = useQuery({
+    queryKey: ['reg-count'], enabled: !!profile && !profile.lp_pintu && (lead(profile) || profile.role === 'team_leader'), refetchInterval: 60_000,
+    queryFn: () => rpc('reg_pending_count'),
+  });
 
   if (route.path.startsWith('/kiosk')) return configured ? <Suspense fallback={<Spinner />}><Kiosk query={route.query} /><Toaster /></Suspense> : <NotConfigured />;
   if (!configured) return <NotConfigured />;
+  // Form daftar karyawan: publik, tanpa login (juga bila HP sedang login akun lain).
+  if (route.path === '/daftar' || route.path === '/daftar/status') {
+    const P = route.path === '/daftar' ? Daftar : DaftarStatus;
+    return <Guard key={route.path}><Suspense fallback={<Spinner />}><P query={route.query} /></Suspense><Toaster /></Guard>;
+  }
   if (session === undefined) return <Spinner />;
   if (!session) return <>{route.path === '/aktivasi' ? <Activate query={route.query} /> : route.path === '/lupa' ? <Forgot /> : <Login />}<Toaster /><InstallBanner /></>;
   if (prof.isLoading) return <Spinner />;
@@ -215,7 +228,7 @@ export default function App() {
     if (m) { if (!allow || allow(profile)) { Page = C; params = m; } break; }
   }
   const wide = route.path.startsWith('/admin') || route.path === '/rekap' || route.path === '/tim' || route.path === '/laporan-hari-ini' || route.path === '/lp';
-  const pending = (appr.data ? appr.data.length : 0) + (tlp.data ? tlp.data.length : 0) + (pwp.data ? pwp.data.length : 0);
+  const pending = (appr.data ? appr.data.length : 0) + (tlp.data ? tlp.data.length : 0) + (pwp.data ? pwp.data.length : 0) + (regp.data || 0);
   const ctx = {
     profile, shifts: prof.data.shifts, pending,
     reloadProfile: () => qc.invalidateQueries({ queryKey: ['profile'] }),

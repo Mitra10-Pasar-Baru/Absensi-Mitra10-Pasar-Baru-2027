@@ -11,7 +11,8 @@ type Sub = { id: number; endpoint: string; p256dh: string; auth: string };
 type Item = { id: number; title: string; body: string; url: string; kind: string; subs: Sub[] };
 
 async function kirim(it: Item) {
-  const payload = JSON.stringify({ title: it.title, body: it.body, url: it.url, tag: it.url });
+  // kind 'selesai' = pengganti notifikasi lama (tag sama) tanpa bunyi, mis. pendaftaran sudah diproses orang lain
+  const payload = JSON.stringify({ title: it.title, body: it.body, url: it.url, tag: it.url, silent: it.kind === 'selesai' });
   const gone: number[] = [], ok: number[] = [], err: string[] = [];
   await Promise.all(it.subs.map(async (s) => {
     try {
