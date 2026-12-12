@@ -108,7 +108,7 @@ function DaftarQR({ qr }) {
     <div class="mt-2 flex items-center gap-3 rounded-xl bg-base-200/70 p-2">
       <QR value={url} size={104} margin={1} bare />
       <div class="min-w-0 text-[13px] leading-snug"><b>Scan dengan HP Anda</b> untuk isi data diri{nik ? <>. NIK <b>{nik}</b> terisi otomatis.</> : '.'}
-        <div class="mt-0.5 font-bold text-primary">bit.ly/daftar-psb</div><div class="text-[11px] text-base-content/60">Jam scan ini tetap tersimpan.</div></div>
+        <div class="mt-0.5 font-bold text-primary">bit.ly/daftar-absensi-psb</div><div class="text-[11px] text-base-content/60">Jam scan ini tetap tersimpan.</div></div>
     </div>
   );
 }

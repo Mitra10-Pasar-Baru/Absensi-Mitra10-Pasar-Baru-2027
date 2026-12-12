@@ -263,7 +263,7 @@ export function DaftarStatus({ query = {} }) {
             </div>
           ) : <div class="rounded-xl bg-warning/15 p-3 text-sm">Data karyawan Anda sedang dinonaktifkan. Hubungi HR.</div>}
           <div class="flex gap-2">
-            {png && <a class="btn btn-outline btn-primary flex-1" href={png} download={`QR absen ${d.nik}.png`}><Download size={16} /> Simpan gambar QR</a>}
+            {png && <a class="btn btn-outline btn-primary flex-1" href={png} download={`QR absen ${d.nik}.png`}><Download size={16} /> Simpan QR</a>}
             {d.has_account ? <a class="btn btn-primary flex-1" href="#/">Buka aplikasi</a>
               : d.code ? <a class="btn btn-primary flex-1" href={`#/aktivasi?nik=${encodeURIComponent(d.nik)}&kode=${encodeURIComponent(d.code)}`}>Aktifkan akun</a> : null}
           </div>
