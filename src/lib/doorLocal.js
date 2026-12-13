@@ -22,6 +22,7 @@ export function buildState(snap) {
       last: Object.fromEntries(Object.entries(e.last || {}).map(([k, v]) => [k, ms(v)])),
     };
     if (e.hn) byHash[e.hn] = byHash[e.h]; // QR berisi NIK
+    if (e.hc) byHash[e.hc] = byHash[e.h]; // kode kartu (ID card yang isinya bukan NIK)
   }
   return { byHash, grace: Number(snap && snap.grace) || 5, dup: Number(snap && snap.dup) || 2, brk: Number(snap && snap.break) || 60 };
 }
