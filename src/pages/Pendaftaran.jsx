@@ -176,8 +176,8 @@ function Detail({ id, onClose }) {
         )}
         {!edit ? (
           <div class="mt-3 rounded-box border border-base-300 px-3 py-1.5">
-            <div class="flex items-center justify-between py-1"><b class="text-sm text-primary">{done ? 'Data karyawan' : 'Data karyawan yang akan dibuat'}</b>
-              {!done && <button class="btn btn-ghost btn-xs text-primary" onClick={() => setEdit(true)}><Pencil size={13} /> Koreksi</button>}</div>
+            <div class="flex items-center justify-between py-1"><b class="text-sm text-primary">{done ? 'Data karyawan' : link ? 'Data dari pendaftar (tidak dibuat)' : 'Data karyawan yang akan dibuat'}</b>
+              {!done && !link && <button class="btn btn-ghost btn-xs text-primary" onClick={() => setEdit(true)}><Pencil size={13} /> Koreksi</button>}</div>
             {rows.map(([k, v]) => <div class="flex justify-between gap-3 border-t border-base-200 py-1.5 text-[13px]"><span class="text-base-content/60">{k}</span><b class="text-right">{v}</b></div>)}
           </div>
         ) : (
