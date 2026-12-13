@@ -5,6 +5,7 @@ import { fmtDateLong, fmtTime, monthStart, REQ_LABEL, reqSummary } from '../lib/
 import { UploadReminder } from './UploadSchedule.jsx';
 import { NotifCard } from './Notif.jsx';
 import { Bar, Card, Badge, StatusBadge, Avatar, useData, Spinner, Row, Page } from '../components/ui.jsx';
+import { BreakCard, PulangCard, BesokCard, PulangApprove, useMyDay } from './HomeExtra.jsx';
 
 export default function Home() {
   const { profile: p, pending } = useApp();
@@ -17,6 +18,9 @@ export default function Home() {
     return { att: att[0], rep: rep.find((r) => r.employee_id === p.id), reqs };
   });
 
+  const [day, , reloadDay] = useMyDay(p.id);
+  const approver = !p.lp_pintu && (p.role !== 'staff' || p.has_subordinates);
+  const free = p.role === 'hr' || p.role === 'store_manager';
   const sh = p.today_shift;
   const att = data && data.att;
   const open = att && att.check_in && !att.check_out;
@@ -29,6 +33,7 @@ export default function Home() {
       <Page>
         <UploadReminder />
         <NotifCard />
+        {approver && <PulangApprove free={free} />}
         <Card>
           <div class="text-sm text-base-content/60">{fmtDateLong(p.today)}</div>
           <div class="text-lg font-bold">{sh ? (sh.is_work ? `Shift ${sh.name} ${fmtTime(sh.start)}–${fmtTime(sh.end)}` : sh.name) : 'Belum ada jadwal hari ini'}</div>
@@ -41,6 +46,9 @@ export default function Home() {
           </div>
           <a class="btn btn-primary btn-lg mt-2" href="#/qr"><QrCode size={22} /> Tampilkan QR Saya</a>
         </Card>
+
+        {day && open && <BreakCard b={day.break} />}
+        {day && <PulangCard p={day.pulang} onChange={reloadDay} />}
 
         {pending > 0 && (
           <a href="#/approval" role="alert" class="alert alert-warning alert-soft mb-3">
@@ -55,6 +63,8 @@ export default function Home() {
           <div class="px-2 py-2.5"><div class="text-xs text-base-content/60">Sisa cuti</div><div class="text-2xl font-extrabold">{p.leave_quota - p.leave_used}</div><div class="text-[11px] leading-tight text-base-content/60">hari tahun ini</div></div>
         </div>
         {err && <p class="text-sm text-error">{err.message}</p>}
+
+        {day && <BesokCard b={day.besok} />}
 
         <Card>
           <div class="flex items-center justify-between"><b>Pengajuan saya</b><a class="btn btn-ghost btn-xs text-primary" href="#/pengajuan/baru"><Plus size={14} /> Baru</a></div>

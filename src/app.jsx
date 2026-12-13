@@ -191,6 +191,10 @@ export default function App() {
     queryKey: ['tl-pending'], enabled: !!profile && lead(profile) && profile.role !== 'team_leader', refetchInterval: 60_000,
     queryFn: () => rpc('tl_schedule_pending'),
   });
+  const pulp = useQuery({
+    queryKey: ['pulang-pending'], enabled: !!profile && !profile.lp_pintu && (profile.role !== 'staff' || profile.has_subordinates), refetchInterval: 60_000,
+    queryFn: () => rpc('pulang_pending'),
+  });
   const regp = useQuery({
     queryKey: ['reg-count'], enabled: !!profile && !profile.lp_pintu && (lead(profile) || profile.role === 'team_leader'), refetchInterval: 60_000,
     queryFn: () => rpc('reg_pending_count'),
@@ -228,7 +232,7 @@ export default function App() {
     if (m) { if (!allow || allow(profile)) { Page = C; params = m; } break; }
   }
   const wide = route.path.startsWith('/admin') || route.path === '/rekap' || route.path === '/tim' || route.path === '/laporan-hari-ini' || route.path === '/lp';
-  const pending = (appr.data ? appr.data.length : 0) + (tlp.data ? tlp.data.length : 0) + (pwp.data ? pwp.data.length : 0) + (regp.data || 0);
+  const pending = (appr.data ? appr.data.length : 0) + (tlp.data ? tlp.data.length : 0) + (pwp.data ? pwp.data.length : 0) + (regp.data || 0) + (pulp.data ? pulp.data.length : 0);
   const ctx = {
     profile, shifts: prof.data.shifts, pending,
     reloadProfile: () => qc.invalidateQueries({ queryKey: ['profile'] }),

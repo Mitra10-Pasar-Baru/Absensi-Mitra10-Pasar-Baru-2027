@@ -69,6 +69,7 @@ function verdictOf(r) {
   if (r.status === 'duplikat') return ['muted', 'SUDAH TERCATAT', 'Scan yang sama baru saja tercatat.'];
   const k = r.kind;
   if (k === 'masuk') return r.late_minutes > 0 ? ['warn', `MASUK ${t}`, `Terlambat ${r.late_minutes} menit`] : ['ok', `MASUK ${t}`, r.shift ? 'Tepat waktu' : 'Tidak ada jadwal hari ini'];
+  if (k === 'pulang' && r.pulang_ok === false) return ['warn', `PULANG ${t} · BELUM DISETUJUI`, 'Jam pulang tetap tercatat. Atasan mendapat notifikasi.'];
   if (k === 'pulang') return r.early_minutes > 0 ? ['warn', `PULANG ${t}`, `Pulang ${r.early_minutes} menit lebih awal`] : ['ok', `PULANG ${t}`, 'Absen pulang tercatat'];
   if (k === 'istirahat_keluar') return ['ok', `ISTIRAHAT ${t}`, 'Keluar istirahat tercatat'];
   if (k === 'istirahat_kembali') return r.verdict === 'lewat_batas' ? ['bad', `KEMBALI ${t}`, `Istirahat ${r.minutes} menit, lewat batas`] : ['ok', `KEMBALI ${t}`, `Istirahat ${r.minutes} menit`];
