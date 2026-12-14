@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'preact/hooks';
-import { RefreshCw, Search, Smartphone, DoorOpen, ClipboardCheck, CalendarCheck } from 'lucide-preact';
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import { RefreshCw, Search, Smartphone, DoorOpen, ClipboardCheck, CalendarCheck, Coffee } from 'lucide-preact';
 import { useApp } from '../app.jsx';
 import { rpc } from '../lib/supabase.js';
 import { fmtTime, fmtDateLong, fmtDateTime, hhmm, REQ_LABEL } from '../lib/fmt.js';
@@ -179,9 +179,116 @@ export function Izin({ type, date, dept, q, today, compact }) {
   </>);
 }
 
+// Tab Istirahat: karyawan yang belum, sedang, dan sudah istirahat, beserta telat tidaknya kembali.
+// Data: lp_rekap (siapa yang hadir) + lp_exits (scan Istirahat keluar/kembali di tablet pintu).
+const IST_TILE = [
+  ['belum', 'Belum', 'bg-base-content/40', 'text-base-content'],
+  ['sedang', 'Sedang', 'bg-info', 'text-info'],
+  ['kembali', 'Kembali', 'bg-success', 'text-success'],
+  ['telat', 'Telat', 'bg-warning', 'text-warning'],
+];
+const IST_GROUP = [['sedang', 'Sedang istirahat', 'bg-info'], ['belum', 'Belum istirahat', 'bg-base-content/40'], ['kembali', 'Sudah kembali', 'bg-success']];
+
+function Istirahat({ rows, shifts, date, dept, q, today }) {
+  const live = date === today;
+  const [exits, err, reload] = useData(['lp', 'exits', date, dept], () => rpc('lp_exits', { p_date: date, p_dept: dept || null }),
+    { refetchInterval: live ? 60_000 : false });
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { if (!live) return; const h = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(h); }, [live]);
+  const [f, setF] = useState('');
+  if (err) return <ErrorBox error={err} onRetry={reload} />;
+  if (!exits) return <Spinner />;
+
+  const mins = (x) => Math.max(0, Math.floor(((x.back_at ? Date.parse(x.back_at) : live ? now : Date.parse(x.out_at)) - Date.parse(x.out_at)) / 60000));
+  const lim = (x) => x.limit || 60;
+  const limit = exits.length ? lim(exits[0]) : 60;
+  const byNik = {};
+  exits.filter((x) => x.kind === 'istirahat').forEach((x) => { (byNik[x.nik] = byNik[x.nik] || []).push(x); });
+  const people = [];
+  rows.forEach((r) => {
+    const br = (byNik[r.nik] || []).sort((a, b) => Date.parse(a.out_at) - Date.parse(b.out_at));
+    delete byNik[r.nik];
+    if (!br.length && !(r.check_in && !r.check_out)) return;
+    people.push({ r, br });
+  });
+  // Karyawan yang scan istirahat tapi tidak ada di rekap (mis. tanpa jadwal di bagian lain): tetap tampil.
+  Object.values(byNik).forEach((br) => people.push({ r: { name: br[0].name, nik: br[0].nik, department: br[0].department, shift_name: br[0].shift }, br }));
+
+  const items = people.map(({ r, br }) => {
+    const last = br[br.length - 1];
+    const tot = br.reduce((a, x) => a + mins(x), 0);
+    const it = { r, last, tot, n: br.length };
+    if (!last) { it.st = 'belum'; it.late = false; return it; }
+    const m = mins(last), over = m - lim(last);
+    if (!last.back_at) { it.st = 'sedang'; it.m = m; it.over = over; it.late = over > 0; }
+    else { it.st = 'kembali'; it.m = m; it.over = Math.max(...br.map((x) => mins(x) - lim(x))); it.late = it.over > 0; }
+    return it;
+  }).filter((it) => match(q)(it.r));
+
+  const n = {
+    belum: items.filter((i) => i.st === 'belum').length,
+    sedang: items.filter((i) => i.st === 'sedang').length,
+    kembali: items.filter((i) => i.st === 'kembali').length,
+    telat: items.filter((i) => i.late).length,
+  };
+  const sortIt = (a, b) => (b.late - a.late) || (a.st === 'sedang' ? Date.parse(a.last.out_at) - Date.parse(b.last.out_at)
+    : a.st === 'kembali' ? Date.parse(b.last.back_at) - Date.parse(a.last.back_at) : a.r.name.localeCompare(b.r.name));
+  const groups = f
+    ? [['', '', '', items.filter((i) => (f === 'telat' ? i.late : i.st === f)).sort(sortIt)]]
+    : IST_GROUP.map(([k, l, dot]) => [k, l, dot, items.filter((i) => i.st === k).sort(sortIt)]);
+  const shown = groups.reduce((a, g) => a + g[3].length, 0);
+
+  const right = (it) => {
+    if (it.st === 'belum') return <Badge kind="badge-neutral">Belum istirahat</Badge>;
+    if (it.st === 'sedang') return it.late ? <Badge kind="badge-error">Lewat waktu</Badge> : <Badge kind="badge-info">Sedang istirahat</Badge>;
+    return it.late ? <Badge kind="badge-warning">Telat kembali</Badge> : <Badge kind="badge-success">Tepat waktu</Badge>;
+  };
+  const detail = (it) => {
+    if (it.st === 'belum') return [`Masuk ${fmtTime(it.r.check_in)} · belum scan istirahat`, 'text-base-content/60'];
+    const t = `${fmtTime(it.last.out_at)} – ${it.last.back_at ? fmtTime(it.last.back_at) : '…'} · ${it.m} mnt`;
+    const extra = it.n > 1 ? ` · ${it.n}x istirahat, total ${it.tot} mnt` : '';
+    if (it.st === 'sedang') return it.late ? [`${t} · lewat ${it.over} mnt${extra}`, 'font-semibold text-error'] : [`${t} · sisa ${-it.over} mnt${extra}`, 'text-base-content/70'];
+    return it.late ? [`${t} · telat ${it.over} mnt${extra}`, 'font-semibold text-amber-700'] : [`${t}${extra}`, 'text-base-content/70'];
+  };
+
+  return (<>
+    <div class="mb-2 grid grid-cols-4 gap-1.5">
+      {IST_TILE.map(([k, l, dot, tone]) => (
+        <button type="button" aria-pressed={f === k} onClick={() => setF(f === k ? '' : k)}
+          class={`flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 ${f === k ? 'border-2 border-primary bg-primary/5' : 'border border-base-300 bg-base-100'}`}>
+          <b class={`text-xl leading-tight ${n[k] ? tone : 'text-base-content/40'}`}>{n[k]}</b>
+          <span class="flex items-center gap-1 text-[11px] text-base-content/70"><span class={`size-2 rounded-full ${dot}`} />{l}</span>
+        </button>
+      ))}
+    </div>
+    <Card>
+      <div class="text-xs text-base-content/60">{f ? 'Filter aktif, ketuk kotak angka lagi untuk melihat semua' : `Jatah istirahat ${limit} menit · ketuk kotak angka untuk menyaring`} · {shown} orang</div>
+      {groups.map(([k, l, dot, list]) => (<>
+        {l && <div class="flex items-center gap-1.5 pb-0.5 pt-3 text-[11px] font-bold uppercase tracking-wide text-base-content/70"><span class={`size-2 rounded-full ${dot}`} />{l}<span class="font-medium normal-case text-base-content/50">· {list.length} orang</span></div>}
+        {list.map((it) => {
+          const [d, dc] = detail(it);
+          return (
+            <div class="flex items-start gap-2 border-b border-base-300 py-2 last:border-0">
+              <Shift code={it.r.shift} shifts={shifts} />
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2"><b class="min-w-0 flex-1 truncate">{it.r.name}</b>{right(it)}</div>
+                <div class="truncate text-xs text-base-content/50">{it.r.nik} · {it.r.department || '–'} · {shiftText(it.r)}</div>
+                <div class={`text-xs ${dc}`}>{d}</div>
+                {it.st === 'sedang' && <div class="mt-1 h-1 rounded bg-base-200"><div class={`h-1 rounded ${it.late ? 'bg-error' : 'bg-info'}`} style={{ width: `${Math.min(100, Math.round((it.m / lim(it.last)) * 100))}%` }} /></div>}
+              </div>
+            </div>
+          );
+        })}
+        {!list.length && <p class="py-2 text-center text-xs text-base-content/50">{f ? 'Tidak ada data.' : k === 'sedang' ? 'Tidak ada yang sedang istirahat.' : k === 'belum' ? 'Semua yang hadir sudah istirahat.' : 'Belum ada yang kembali dari istirahat.'}</p>}
+      </>))}
+    </Card>
+  </>);
+}
+
 // Tiap menu punya warna sendiri: tidak aktif = latar muda + ikon berwarna; aktif = gradasi penuh, teks putih.
 const TABS = [
   ['absen', 'Absensi', ClipboardCheck, 'bg-blue-50 text-blue-700 border-blue-200', 'bg-gradient-to-br from-blue-600 to-blue-800 shadow-blue-700/40'],
+  ['ist', 'Istirahat', Coffee, 'bg-amber-50 text-amber-700 border-amber-200', 'bg-gradient-to-br from-amber-500 to-amber-700 shadow-amber-700/40'],
   ['jadwal', 'Kesesuaian jadwal', CalendarCheck, 'bg-emerald-50 text-emerald-700 border-emerald-200', 'bg-gradient-to-br from-emerald-500 to-emerald-700 shadow-emerald-700/40'],
   ['hp', 'Izin HP', Smartphone, 'bg-violet-50 text-violet-700 border-violet-200', 'bg-gradient-to-br from-violet-500 to-violet-700 shadow-violet-700/40'],
   ['luar', 'Dinas luar', DoorOpen, 'bg-orange-50 text-orange-700 border-orange-200', 'bg-gradient-to-br from-orange-500 to-orange-700 shadow-orange-700/40'],
@@ -191,7 +298,8 @@ export default function LpPintu({ query = {} }) {
   const { profile: p, shifts } = useApp();
   const [date, setDate] = useState(p.today);
   const [dept, setDept] = useState('');
-  const [tab, setTab] = useState(TABS.some(([k]) => k === query.tab) ? query.tab : 'absen');
+  const qtab = query.tab === 'istirahat' ? 'ist' : query.tab;
+  const [tab, setTab] = useState(TABS.some(([k]) => k === qtab) ? qtab : 'absen');
   const [q, setQ] = useState('');
   const live = date === p.today;
   const [all, err, reload, , qr] = useData(['lp', 'rekap', date], () => rpc('lp_rekap', { p_date: date }), { refetchInterval: live ? 60_000 : false });
@@ -216,17 +324,18 @@ export default function LpPintu({ query = {} }) {
         <p class="my-1 text-sm text-base-content/60">{fmtDateLong(date)}{live ? ' · diperbarui otomatis tiap menit' : ''}</p>
         <label class="input input-sm mb-3 w-full"><Search size={16} class="opacity-50" />
           <input type="search" placeholder="Cari nama / NIK / bagian" value={q} onInput={(e) => setQ(e.target.value)} /></label>
-        <div role="tablist" class="mb-3 grid grid-cols-4 gap-2">
+        <div role="tablist" class="mb-3 grid grid-cols-5 gap-1.5">
           {TABS.map(([k, l, I, off, on]) => (
             <button role="tab" aria-selected={tab === k}
-              class={`flex flex-col items-center justify-center gap-0.5 rounded-xl border px-1 py-2 text-xs transition ${tab === k ? `${on} scale-[1.03] border-transparent font-bold text-white shadow-md` : `${off} opacity-80 hover:opacity-100`}`}
+              class={`flex flex-col items-center justify-center gap-0.5 rounded-xl border px-0.5 py-2 text-[11px] transition ${tab === k ? `${on} scale-[1.03] border-transparent font-bold text-white shadow-md` : `${off} opacity-80 hover:opacity-100`}`}
               onClick={() => setTab(k)}>
               <I size={18} /><span class="leading-tight">{l}</span>
             </button>
           ))}
         </div>
-        {(tab === 'absen' || tab === 'jadwal') && <ErrorBox error={err} onRetry={reload} />}
+        {(tab === 'absen' || tab === 'jadwal' || tab === 'ist') && <ErrorBox error={err} onRetry={reload} />}
         {tab === 'absen' && (all ? <Absensi rows={rows} shifts={shifts} q={ql} /> : !err && <Spinner />)}
+        {tab === 'ist' && (all ? <Istirahat rows={rows} shifts={shifts} date={date} dept={dept} q={ql} today={p.today} /> : !err && <Spinner />)}
         {tab === 'jadwal' && (all ? <Kesesuaian rows={rows} shifts={shifts} q={ql} /> : !err && <Spinner />)}
         {tab === 'hp' && <Izin type="pakai_hp" date={date} dept={dept} q={ql} today={p.today} />}
         {tab === 'luar' && <Izin type="dinas_luar" date={date} dept={dept} q={ql} today={p.today} />}
