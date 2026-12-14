@@ -15,4 +15,12 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); wind
 render(<QueryClientProvider client={queryClient}><App /></QueryClientProvider>, document.getElementById('app'));
 
 if (import.meta.env.VITE_DEMO === '1') import('./demo/DemoBar.jsx').then((m) => m.mount());
-else if (import.meta.env.PROD) registerSW({ immediate: true });
+else if (import.meta.env.PROD) {
+  // Cek versi baru tiap 15 menit (tablet pintu terbuka berhari-hari tanpa navigasi, jadi pembaruan tidak terdeteksi).
+  // autoUpdate: versi baru langsung aktif dan halaman dimuat ulang; antrean scan tersimpan di perangkat.
+  registerSW({ immediate: true, onRegisteredSW(_url, reg) {
+    if (!reg) return;
+    window.__swReg = reg;
+    setInterval(() => { if (navigator.onLine) reg.update().catch(() => {}); }, 15 * 60_000);
+  } });
+}

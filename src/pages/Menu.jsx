@@ -57,7 +57,8 @@ export default function Menu() {
         <List rows={items} />
         {admin.length > 0 && <List rows={admin} title="PENGELOLA TOKO" />}
         <button class="btn btn-soft w-full" onClick={async () => { await stopPushForAccount(); supabase.auth.signOut(); }}><LogOut size={18} /> Keluar</button>
-        <p class="mt-3 text-center text-xs text-base-content/50">Absensi Mitra10 Pasar Baru · versi 0.2 (MVP)</p>
+        <p class="mt-3 text-center text-xs text-base-content/50">Absensi Mitra10 Pasar Baru · versi 0.2 · build {__BUILD__}</p>
+        <button class="btn btn-ghost btn-xs mx-auto mt-1 block" onClick={async () => { try { await window.__swReg?.update(); } catch { /* offline */ } location.reload(); }}>Cek pembaruan aplikasi</button>
       </Page>
     </>
   );

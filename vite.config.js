@@ -5,6 +5,10 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { createRequire } from 'node:module';
+import { execSync } from 'node:child_process';
+
+// Penanda versi yang terlihat di Menu (untuk memastikan tablet/HP sudah memakai versi terbaru).
+const BUILD = (() => { try { return execSync('git rev-parse --short HEAD').toString().trim(); } catch { return 'dev'; } })() + ' · ' + new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
 
 // Mode demo: kemas pglite.data sebagai modul JS (gzip + base64) untuk hosting pratinjau.
 const pgliteFs = () => ({
@@ -26,6 +30,7 @@ const cekTanpaDataAsli = () => {
 
 export default defineConfig(({ mode }) => (mode === 'publik' && cekTanpaDataAsli(), {
   base: './',
+  define: { __BUILD__: JSON.stringify(BUILD) },
   plugins: [
     (mode === 'demo' || mode === 'publik') && pgliteFs(),
     preact(), // juga mengarahkan pustaka React (TanStack Query, FullCalendar) ke Preact agar tetap ringan
