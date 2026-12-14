@@ -7,7 +7,7 @@ import Scanner from '../components/Scanner.jsx';
 import { useApp } from '../app.jsx';
 
 const jam = (t) => (t ? new Date(t).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).replace(/(\d{2})[.:](\d{2})$/, '$1.$2') : '');
-const oddNik = (n) => !/^\d{5,8}$/.test(n);
+const oddNik = (n) => !/^(\d{5,8}|S\d{5}-\d{10}|\d{16})$/i.test(n);
 
 function scanTxt(r) {
   if (!r.scans) return r.from_scan ? 'QR pernah di-scan di pintu' : 'Belum pernah scan di pintu (daftar tanpa QR)';
