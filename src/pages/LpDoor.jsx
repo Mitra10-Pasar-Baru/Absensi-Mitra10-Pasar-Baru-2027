@@ -131,7 +131,7 @@ function DaftarBesar({ qr, onClose }) {
             <li>Isi data diri{nik ? <>. NIK: <b class="whitespace-nowrap">{nik}</b></> : ''}.</li>
             <li>Tunggu disetujui atasan / HR, lalu scan lagi.</li>
           </ol>
-          <div class="mt-3 text-sm">Atau ketik di HP: <b class="text-primary">bit.ly/daftar-absensi-psb</b></div>
+          <div class="mt-3 text-sm">Atau ketik di HP: <b class="whitespace-nowrap text-primary">bit.ly/daftar-absensi-psb</b></div>
           <div class="mt-1 text-[12px] text-base-content/60">Jam scan ini tetap tersimpan.</div>
           <button class="btn btn-sm mt-3" onClick={onClose}>Tutup ({left})</button>
         </div>
