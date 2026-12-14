@@ -79,8 +79,8 @@ export function PulangCard({ p, onChange }) {
   );
   if (p.status === 'pending') return (
     <Card>{head(<Pill kind="badge-warning badge-soft">Menunggu approval</Pill>)}
-      <KV k="Diminta" v={fmtTime(p.requested_at)} /><KV k="Menunggu" v={p.supervisor ? `${p.supervisor} (atasan)` : 'Atasan'} />
-      <p class="text-[11.5px] text-base-content/60">Atasan sudah dapat notifikasi. Jika atasan tidak bertugas, Manager / Store Manager juga bisa menyetujui.</p></Card>
+      <KV k="Diminta" v={fmtTime(p.requested_at)} /><KV k="Menunggu" v={p.waiting || (p.supervisor ? `${p.supervisor} (atasan)` : 'Atasan')} />
+      <p class="text-[11.5px] text-base-content/60">{p.stage === 2 ? 'Sudah diteruskan ke Manager yang bertugas.' : `Sudah dapat notifikasi. Bila belum diproses ${p.escalate_min || 15} menit, otomatis diteruskan ke Manager yang bertugas.`}</p></Card>
   );
   const open = now >= Date.parse(p.from);
   return (
@@ -90,7 +90,7 @@ export function PulangCard({ p, onChange }) {
         : open ? (<>
           {p.status !== 'rejected' && <p class="text-[12.5px] text-base-content/60">Jadwal pulang Anda wajib disetujui atasan sebelum scan pulang.</p>}
           <button class={`btn ${p.status === 'rejected' ? 'btn-outline btn-primary btn-sm' : 'btn-primary'} mt-1`} disabled={busy} onClick={ask}><Busy busy={busy}>{p.status === 'rejected' ? 'Minta lagi' : `Minta izin pulang ${jam}`}</Busy></button>
-        </>) : <p class="text-[12.5px] text-base-content/60">Izin pulang bisa diminta mulai <b>{fmtTime(p.from)}</b> ({Math.round((Date.parse(p.planned_out) - Date.parse(p.from)) / MIN)} menit sebelum jadwal pulang). Wajib disetujui atasan{p.supervisor ? <>: <b>{p.supervisor}</b></> : ''}.</p>}
+        </>) : <p class="text-[12.5px] text-base-content/60">Izin pulang bisa diminta mulai <b>{fmtTime(p.from)}</b> ({Math.round((Date.parse(p.planned_out) - Date.parse(p.from)) / MIN)} menit sebelum jadwal pulang). Wajib disetujui atasan{p.supervisor ? <>: <b>{p.supervisor}</b></> : ''} (bila off, TL bagian yang sama yang bertugas).</p>}
       {msg && <p class="text-xs text-error">{msg}</p>}
     </Card>
   );

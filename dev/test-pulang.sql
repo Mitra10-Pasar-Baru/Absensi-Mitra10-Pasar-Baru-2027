@@ -20,6 +20,8 @@ on conflict (employee_id, work_date) do update set shift_code = excluded.shift_c
 insert into schedules(employee_id, work_date, shift_code) values (:'budi', local_today() + 1, 'S')
 on conflict (employee_id, work_date) do update set shift_code = excluded.shift_code;
 insert into attendance(employee_id, work_date, check_in) values (:'budi', local_today(), now() - interval '7 hours'), (:'sari', local_today(), now() - interval '4 hours');
+delete from attendance where work_date = local_today() and employee_id = (select id from employees where name = 'Dewi Lestari');
+insert into attendance(employee_id, work_date, check_in) select id, local_today(), now() - interval '1 hour' from employees where name = 'Dewi Lestari';
 insert into door_exits(employee_id, work_date, kind, out_at) values (:'budi', local_today(), 'istirahat', now() - interval '20 minutes');
 
 select pg_temp.login('04'); select push_subscribe('https://push.test/p4','k','a','uji');
