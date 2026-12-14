@@ -4,8 +4,6 @@
 --    NIK diperiksa dan belum ada di sistem: reg_options_for(p_nik).
 --    reg_options() tanpa NIK tidak lagi bisa dipanggil tanpa login.
 --  - Lupa kata sandi tidak lagi menampilkan nama atasan.
---  - Kode tablet kiosk lama yang tidak pernah dipakai dinonaktifkan.
---  - Hak TRUNCATE/TRIGGER/REFERENCES yang tidak perlu dicabut dari anon.
 -- Login LP-PK tidak diubah. Aman dijalankan ulang.
 -- =====================================================================
 
@@ -34,7 +32,3 @@ begin
   return jsonb_build_object('ok', true, 'ada_atasan', e.supervisor_id is not null);
 end $$;
 grant execute on function request_password_reset(text) to anon, authenticated;
-
-update kiosk_devices set active = false where active and last_seen is null;
-
-revoke truncate, trigger, references on door_exits, promo_files, schedule_live from anon;
