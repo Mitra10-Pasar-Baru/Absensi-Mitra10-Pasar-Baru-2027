@@ -120,6 +120,8 @@ export function PulangApprove({ free }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   if (!list || !list.length) return null;
+  const nTanpa = list.filter((x) => x.tanpa).length;
+  const nMinta = list.length - nTanpa;
   const chosen = sel || list.map((x) => x.id);
   const toggle = (id) => setSel(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
   const decide = async (ok, card) => {
@@ -134,13 +136,15 @@ export function PulangApprove({ free }) {
   const go = (ok) => (free ? decide(ok) : setStep(ok ? 'ok' : 'no'));
   return (
     <div id="pulang" class="mb-3 rounded-box border-[1.5px] border-warning bg-warning/10 p-3.5">
-      <b class="text-sm">🏠 {list.length} staff minta izin pulang</b>
+      <b class="text-sm">🏠 {nMinta ? `${nMinta} staff minta izin pulang` : ''}{nMinta && nTanpa ? ' · ' : ''}{nTanpa ? `${nTanpa} pulang tanpa approval` : ''}</b>
+      {nTanpa > 0 && <p class="text-[11.5px] text-base-content/60">Sudah scan pulang tanpa minta izin. Setujui atau tolak; tanda "tanpa approval" tetap tercatat di laporan.</p>}
       {list.map((x) => (
         <label class="flex cursor-pointer items-center gap-3 border-b border-base-content/10 py-2 last:border-0">
           <input type="checkbox" class="checkbox checkbox-primary checkbox-sm" checked={chosen.includes(x.id)} onChange={() => toggle(x.id)} />
           <span class="min-w-0 flex-1"><b class="block truncate text-[13.5px]">{x.name}</b>
-            <span class="text-[11.5px] text-base-content/60">{x.bagian} · {x.shift || ''} s/d {fmtTime(x.planned_out)} · diminta {fmtTime(x.requested_at)}</span>
-            {x.out_unapproved && <span class="block text-[11.5px] text-warning">Sudah scan pulang {fmtTime(x.out_at)}</span>}</span>
+            <span class="text-[11.5px] text-base-content/60">{x.bagian} · {x.shift || ''} s/d {fmtTime(x.planned_out)}{x.requested_at ? ` · diminta ${fmtTime(x.requested_at)}` : ''}</span>
+            {x.tanpa ? <span class="block text-[11.5px] font-semibold text-error">Pulang tanpa approval · scan pulang {fmtTime(x.out_at)}</span>
+              : x.out_unapproved && <span class="block text-[11.5px] text-warning">Sudah scan pulang {fmtTime(x.out_at)}</span>}</span>
         </label>
       ))}
       {step === 'no' && !free ? null : step === 'tolak' && (
