@@ -186,7 +186,7 @@ export default function App() {
     queryKey: ['approvals'], enabled: !!profile && lead(profile), refetchInterval: 60_000,
     queryFn: () => rpc('my_approvals'),
   });
-  const pwp = useQuery({ queryKey: ['pw-pending'], enabled: !!profile && lead(profile), refetchInterval: 60_000, queryFn: () => rpc('pw_reset_pending') });
+  const pwp = useQuery({ queryKey: ['pw-pending'], enabled: !!profile && lead(profile), refetchInterval: 60_000, queryFn: () => rpc('pw_reset_pending_v2') });
   const tlp = useQuery({
     queryKey: ['tl-pending'], enabled: !!profile && lead(profile) && profile.role !== 'team_leader', refetchInterval: 60_000,
     queryFn: () => rpc('tl_schedule_pending'),

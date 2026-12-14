@@ -66,7 +66,7 @@ const PREFS = [
   ['approval', 'Pengajuan perlu persetujuan saya', 'Tukar jadwal, cuti, izin, lembur, pakai HP, dll.', true],
   ['keputusan', 'Keputusan pengajuan saya', 'Disetujui atau ditolak', false],
   ['jadwal_tl', 'Jadwal TL menunggu', 'Pengajuan jadwal Team Leader', true],
-  ['reset', 'Reset kata sandi tim', 'Anggota tim lupa kata sandi', true],
+  ['reset', 'Reset kata sandi', 'Karyawan lupa kata sandi (Manager on duty & HR)', true],
   ['belum_datang', 'Tim belum datang', 'Anggota tim belum scan masuk setelah shift mulai', true],
   ['ringkasan', 'Laporan ringkasan shift', '30 menit setelah shift mulai: sesuai, terlambat, belum scan, tukar shift', true],
   ['jadwal', 'Jadwal saya diterbitkan', 'Saat jadwal bulan baru berlaku', false],
