@@ -616,7 +616,7 @@ export default function LpDoor() {
         </section>
       </main>
       {palert && (
-        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4" role="alertdialog" aria-label="Pulang belum disetujui">
+        <div class="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/55 p-4" role="alertdialog" aria-label="Pulang belum disetujui">
           <div class="w-full max-w-[640px] overflow-hidden rounded-3xl bg-base-100 shadow-2xl">
             <div class="h-3 bg-[repeating-linear-gradient(135deg,#f59e0b_0_18px,#fbbf24_18px_36px)]" />
             <div class="flex items-center gap-4 p-5 pendek:p-4">
