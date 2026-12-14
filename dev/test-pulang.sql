@@ -62,3 +62,10 @@ select pg_temp.login('aa'); select lp_scan_at(:'budi_qr', 'absen', null, now() +
 reset role;
 select pg_temp.check('budi pulang disetujui tidak ditandai', (select status = 'approved' and not out_unapproved and out_at is not null from pulang_requests where employee_id = :'budi' and work_date = local_today()));
 select 'UJI PULANG LULUS';
+select pg_temp.login('aa');
+select pg_temp.check('snapshot ps/sup', (select x->>'sup' = 'Dewi Lestari' and x ? 'ps' from jsonb_array_elements(lp_snapshot()->'employees') x where x->>'id' = :'sari'));
+select pg_temp.check('flags', jsonb_array_length(lp_pulang_flags()) >= 1);
+select lp_pulang_ack((select x->>'nik' from jsonb_array_elements(lp_pulang_flags()) x limit 1));
+select pg_temp.check('ack tersimpan', (select x->>'ack_at' is not null from jsonb_array_elements(lp_pulang_flags()) x limit 1));
+reset role;
+select 'UJI PINTU PULANG LULUS';

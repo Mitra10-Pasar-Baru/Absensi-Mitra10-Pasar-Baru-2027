@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useQueryClient } from '@tanstack/react-query';
 import { QrCode, Clock3, Coffee, DoorOpen, Menu as IMenu, Wifi, WifiOff, ClipboardCheck, CalendarCheck, Smartphone, CloudUpload, Moon, Leaf, Volume2, VolumeX, AlarmClock } from 'lucide-preact';
-import { unlock, isUnlocked, announce, stopAll, breakOverText } from '../lib/announce.js';
+import { unlock, isUnlocked, announce, announceAlert, stopAll, breakOverText, pulangAlertText } from '../lib/announce.js';
 import { useApp } from '../app.jsx';
 import { supabase, rpc } from '../lib/supabase.js';
 import { makeQueue } from '../lib/queue.js';
@@ -206,6 +206,7 @@ const ABS_F = {
   tidak: ['Tidak hadir', (r) => r.status === 'tidak_hadir'],
   belum: ['Belum datang', (r) => r.is_work && !r.check_in && r.status !== 'tidak_hadir'],
   pulang: ['Sudah pulang', (r) => !!r.check_out],
+  tanpa: ['Pulang tanpa approval', (r) => !!r.tanpa],
 };
 const ORDER = { terlambat: 0, tidak_hadir: 1, sesuai: 2, belum_mulai: 3, masuk_saat_libur: 0, masuk_tanpa_jadwal: 0, libur: 5, tanpa_jadwal: 6 };
 
@@ -214,10 +215,11 @@ function AbsensiTab({ rows, exits, q }) {
   const out = {}; (exits || []).forEach((x) => { if (!x.back_at) out[x.nik] = x; });
   const people = rows.filter(ABS_F[f][1]).filter((r) => !q || `${r.name} ${r.nik} ${r.department || ''}`.toLowerCase().includes(q))
     .sort((x, y) => (ORDER[x.status] ?? 4) - (ORDER[y.status] ?? 4) || x.name.localeCompare(y.name));
-  const tone = { terlambat: 'text-error', tidak: 'text-error' };
+  const tone = { terlambat: 'text-error', tidak: 'text-error', tanpa: 'text-warning' };
   const status = (r) => {
     const x = out[r.nik];
     if (x) return x.kind === 'istirahat' ? ['Sedang istirahat', 'badge-warning'] : ['Dinas luar', 'badge-info'];
+    if (r.check_out && r.tanpa) return ['Pulang · belum disetujui', 'badge-warning'];
     if (r.check_out) return ['Pulang', 'badge-info'];
     if (r.is_work && !r.check_in && r.status !== 'tidak_hadir') return ['Belum datang', 'badge-neutral'];
     const [l, k] = ST[r.status] || [r.status, 'badge-neutral'];
@@ -346,8 +348,12 @@ export default function LpDoor() {
 
   const [rows, err, reload] = useData(['lp', 'rekap', p.today], () => rpc('lp_rekap', { p_date: p.today }), { refetchInterval: 60_000 });
   const [exits] = useData(['lp', 'exits', p.today, tick], () => rpc('lp_exits', { p_date: p.today }), { refetchInterval: 30_000 });
+  const [flags, , refetchFlags] = useData(['lp', 'pulang-flags', p.today, tick], () => rpc('lp_pulang_flags', { p_date: p.today }), { refetchInterval: 60_000 });
   const depts = useMemo(() => [...new Set((rows || []).map((r) => r.department).filter(Boolean))].sort(), [rows]);
-  const fr = useMemo(() => (rows || []).filter((r) => !dept || r.department === dept), [rows, dept]);
+  const fr = useMemo(() => {
+    const fs = new Set((flags || []).map((f) => f.nik));
+    return (rows || []).filter((r) => !dept || r.department === dept).map((r) => (fs.has(r.nik) ? { ...r, tanpa: true } : r));
+  }, [rows, dept, flags]);
   const fx = useMemo(() => (exits || []).filter((r) => !dept || r.department === dept), [exits, dept]);
 
   // Pengumuman suara saat istirahat habis (tepat di batas), lalu diulang 2x: lewat 10 dan 20 menit.
@@ -356,6 +362,23 @@ export default function LpDoor() {
   const [notice, setNotice] = useState(null);
   const exitsRef = useRef(exits); exitsRef.current = exits;
   const soundRef = useRef(soundOn); soundRef.current = soundOn;
+  // Peringatan pulang tanpa approval: layar besar + suara, diulang 1× setelah 15 dtk bila belum dicek, tutup sendiri 45 dtk.
+  const [palert, setPalert] = useState(null);
+  const palertT = useRef([]);
+  const clearPalert = () => { palertT.current.forEach(clearTimeout); palertT.current = []; };
+  const speakPalert = (r) => { if (soundRef.current && isUnlocked()) announceAlert(pulangAlertText(r.name, r.department, r.pulang_status)); };
+  const openPulangAlert = (r, photo) => {
+    clearPalert(); setPalert({ ...r, photo });
+    speakPalert(r);
+    palertT.current = [setTimeout(() => speakPalert(r), 15_000), setTimeout(() => setPalert(null), 45_000), setTimeout(() => refetchFlags(), 5_000)];
+  };
+  const ackPalert = (r) => {
+    clearPalert(); setPalert(null); stopAll();
+    setAcked((x) => ({ ...x, [r.nik]: Date.now() }));
+    rpc('lp_pulang_ack', { p_nik: r.nik }).catch(() => {});
+    refetchFlags();
+  };
+  const [acked, setAcked] = useState({});
   const toggleSound = () => { const v = !soundOn; setSoundOn(v); try { localStorage.setItem('lp-suara', v ? '1' : '0'); } catch { /* abaikan */ } if (!v) stopAll(); };
   useEffect(() => {
     const check = () => {
@@ -457,6 +480,7 @@ export default function LpDoor() {
   }, []);
 
   const show = (r, photo) => {
+    if (r.kind === 'pulang' && r.pulang_ok === false) openPulangAlert(r, photo);
     const [tone] = verdictOf(r);
     beep(tone === 'ok' || tone === 'muted');
     navigator.vibrate && navigator.vibrate(tone === 'bad' ? [80, 60, 80] : 60);
@@ -591,6 +615,32 @@ export default function LpDoor() {
           </div>
         </section>
       </main>
+      {palert && (
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4" role="alertdialog" aria-label="Pulang belum disetujui">
+          <div class="w-full max-w-[640px] overflow-hidden rounded-3xl bg-base-100 shadow-2xl">
+            <div class="h-3 bg-[repeating-linear-gradient(135deg,#f59e0b_0_18px,#fbbf24_18px_36px)]" />
+            <div class="flex items-center gap-4 p-5 pendek:p-4">
+              {palert.photo ? <img src={palert.photo} alt="" class="h-28 w-28 shrink-0 -scale-x-100 rounded-2xl object-cover pendek:h-24 pendek:w-24" />
+                : <div class="flex h-28 w-28 shrink-0 items-center justify-center rounded-2xl bg-warning/20 text-3xl font-black text-warning pendek:h-24 pendek:w-24">{palert.name.split(' ').slice(0, 2).map((w) => w[0]).join('')}</div>}
+              <div class="min-w-0 flex-1">
+                <span class="inline-block rounded-full bg-warning/20 px-2.5 py-1 text-xs font-extrabold tracking-wide text-warning-content">🔊 PULANG BELUM DISETUJUI</span>
+                <div class="mt-1 truncate text-3xl font-black leading-tight pendek:text-2xl">{palert.name}</div>
+                <div class="text-sm text-base-content/60">{palert.department}{palert.shift ? ` · Shift ${palert.shift}${palert.shift_end ? ` s/d ${fmtTime(palert.shift_end)}` : ''}` : ''}</div>
+                <div class="mt-1.5 text-[15px]"><b>Scan pulang {fmtTime(palert.time)}</b> · izin pulang <b class="text-warning">{palert.pulang_status === 'pending' ? 'masih menunggu' : palert.pulang_status === 'rejected' ? 'ditolak' : 'belum diminta'}</b></div>
+              </div>
+            </div>
+            <div class="mx-5 rounded-xl bg-base-200 px-3.5 py-3 text-[13.5px] leading-relaxed">
+              {palert.supervisor && <><b>Atasan:</b> {palert.supervisor} — atasan yang bertugas sudah dapat notifikasi.<br /></>}
+              Jam pulang <b>tetap tercatat</b> dan ditandai "tanpa approval" di laporan.
+            </div>
+            <div class="flex gap-2.5 p-5 pendek:p-4">
+              <button type="button" class="btn btn-lg flex-1 border-0 bg-base-200" onClick={() => speakPalert(palert)}>Putar ulang suara</button>
+              <button type="button" class="btn btn-primary btn-lg flex-[2]" onClick={() => ackPalert(palert)}>Sudah dicek petugas ✓</button>
+            </div>
+            <p class="pb-3 text-center text-[11.5px] text-base-content/60">Suara diulang 1× bila belum ditekan dalam 15 detik · tertutup sendiri setelah 45 detik</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

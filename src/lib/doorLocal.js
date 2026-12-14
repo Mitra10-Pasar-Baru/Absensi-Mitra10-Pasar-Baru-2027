@@ -53,7 +53,7 @@ export function decide(state, e, mode, at) {
     if (isOpen || (a && a.in)) {
       const early = en && at < en ? mins(at, en) : 0;
       a.out = Math.max(a.out || at, at);
-      return { ...base, kind: 'pulang', direction: 'pulang', early_minutes: early, check_in: new Date(a.in).toISOString(), pulang_ok: e.pa };
+      return { ...base, kind: 'pulang', direction: 'pulang', early_minutes: early, check_in: new Date(a.in).toISOString(), pulang_ok: e.pa, pulang_status: e.ps || null, supervisor: e.sup || null };
     }
     const late = st && mins(st, at) > state.grace ? mins(st, at) : 0;
     e.att = { in: at, out: null, late };
