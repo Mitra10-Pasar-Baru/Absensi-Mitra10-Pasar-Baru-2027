@@ -102,14 +102,40 @@ function izinText(list, type) {
 
 // QR tidak dikenal: tampilkan QR form daftar (NIK terisi otomatis bila isi QR berupa NIK).
 const NIKISH = /^[A-Za-z0-9._-]{3,30}$/;
+const DAFTAR_URL = 'https://bit.ly/daftar-absensi-psb';
+// Ringkas di kartu hasil; QR besar tampil di panel DaftarBesar.
 function DaftarQR({ qr }) {
   const nik = qr && NIKISH.test(qr.trim()) && !/^M10-/i.test(qr.trim()) ? qr.trim() : null;
-  const url = `${location.origin}${location.pathname}#/daftar${nik ? `?nik=${encodeURIComponent(nik)}&dari=pintu` : ''}`;
   return (
-    <div class="mt-2 flex items-center gap-3 rounded-xl bg-base-200/70 p-2">
-      <QR value={url} size={104} margin={1} bare />
-      <div class="min-w-0 text-[13px] leading-snug"><b>Scan dengan HP Anda</b> untuk isi data diri{nik ? <>. NIK <b>{nik}</b> terisi otomatis.</> : '.'}
-        <div class="mt-0.5 font-bold text-primary">bit.ly/daftar-absensi-psb</div><div class="text-[11px] text-base-content/60">Jam scan ini tetap tersimpan.</div></div>
+    <div class="mt-2 rounded-xl bg-base-200/70 p-2 text-[13px] leading-snug">
+      <b>Belum terdaftar.</b> Scan QR besar di layar dengan kamera HP untuk isi data diri{nik ? <>, NIK <b>{nik}</b></> : ''}.
+      <div class="text-[11px] text-base-content/60">Jam scan ini tetap tersimpan.</div>
+    </div>
+  );
+}
+
+// Panel besar QR pendaftaran: link pendek (QR jarang, mudah terbaca kamera HP dari layar tablet).
+function DaftarBesar({ qr, onClose }) {
+  const nik = qr && NIKISH.test(qr.trim()) && !/^M10-/i.test(qr.trim()) ? qr.trim() : null;
+  const [left, setLeft] = useState(60);
+  useEffect(() => { setLeft(60); }, [qr]);
+  useEffect(() => { const h = setInterval(() => setLeft((x) => { if (x <= 1) { onClose(); return 0; } return x - 1; }), 1000); return () => clearInterval(h); }, [onClose]);
+  return (
+    <div class="fixed inset-y-0 right-0 z-[150] flex w-[66%] items-center justify-center bg-slate-900/45 p-3 pendek:p-2" role="dialog" aria-label="Daftar karyawan baru">
+      <div class="flex w-full max-w-[600px] items-center gap-5 rounded-3xl bg-base-100 p-5 shadow-2xl pendek:gap-4 pendek:p-4">
+        <div class="shrink-0 rounded-2xl bg-white p-3"><QR value={DAFTAR_URL} size={250} margin={2} bare /></div>
+        <div class="min-w-0 flex-1">
+          <b class="block text-2xl leading-tight text-error">QR belum terdaftar</b>
+          <ol class="mt-3 list-decimal space-y-1.5 pl-5 text-[15px] leading-snug">
+            <li>Buka <b>kamera HP</b>, arahkan ke QR ini.</li>
+            <li>Isi data diri{nik ? <>. NIK: <b class="whitespace-nowrap">{nik}</b></> : ''}.</li>
+            <li>Tunggu disetujui atasan / HR, lalu scan lagi.</li>
+          </ol>
+          <div class="mt-3 text-sm">Atau ketik di HP: <b class="text-primary">bit.ly/daftar-absensi-psb</b></div>
+          <div class="mt-1 text-[12px] text-base-content/60">Jam scan ini tetap tersimpan.</div>
+          <button class="btn btn-sm mt-3" onClick={onClose}>Tutup ({left})</button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -336,8 +362,9 @@ export default function LpDoor() {
     return () => { clearInterval(h); document.removeEventListener('visibilitychange', vis); };
   }, []);
   const [result, setResult] = useState(null);
+  const closeDaftar = useMemo(() => () => setResult((r) => (r && r.status === 'tidak_dikenal' ? null : r)), []);
   // Kartu hasil scan tampil 10 detik, lalu kembali ke petunjuk 1 baris (Scan Terakhir terlihat penuh).
-  useEffect(() => { if (!result) return; const h = setTimeout(() => setResult(null), result.status === 'tidak_dikenal' ? 30_000 : 10_000); return () => clearTimeout(h); }, [result]);
+  useEffect(() => { if (!result) return; const h = setTimeout(() => setResult(null), result.status === 'tidak_dikenal' ? 60_000 : 10_000); return () => clearTimeout(h); }, [result]);
   const [tab, setTab] = useState('absen');
   const [dept, setDept] = useState('');
   const [online, setOnline] = useState(navigator.onLine);
@@ -626,6 +653,7 @@ export default function LpDoor() {
           </div>
         </section>
       </main>
+      {result && result.status === 'tidak_dikenal' && !palert && <DaftarBesar qr={result.qr} onClose={closeDaftar} />}
       {palert && (
         <div class="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/55 p-4" role="alertdialog" aria-label="Pulang belum disetujui">
           <div class="w-full max-w-[640px] overflow-hidden rounded-3xl bg-base-100 shadow-2xl">
