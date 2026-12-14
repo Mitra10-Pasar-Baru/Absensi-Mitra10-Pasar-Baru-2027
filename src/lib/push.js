@@ -24,9 +24,34 @@ async function registration() {
   return reg;
 }
 
+/** Langganan push HP ini. null = belum ada; undefined = belum bisa dipastikan (service worker lambat), jangan tampilkan ajakan. */
 export async function currentSub() {
   if (pushSupport() !== 'granted') return null;
-  try { return await (await registration()).pushManager.getSubscription(); } catch { return null; }
+  try { return await (await registration()).pushManager.getSubscription(); } catch { return undefined; }
+}
+
+const OFF = 'push-dimatikan';
+const offFlag = (v) => { try { if (v) localStorage.setItem(OFF, '1'); else localStorage.removeItem(OFF); } catch { /* abaikan */ } };
+const isOff = () => { try { return localStorage.getItem(OFF) === '1'; } catch { return false; } };
+
+let healing = null;
+/**
+ * Izin notifikasi sudah diberikan tapi langganan HP ini hilang (Chrome kadang membuangnya, mis. setelah data situs
+ * dibersihkan atau aplikasi dipasang ulang): daftarkan ulang diam-diam tanpa bertanya lagi.
+ * Tidak dilakukan bila pengguna sendiri menekan "Matikan" di menu Notifikasi.
+ */
+export function healPush() {
+  if (!healing) healing = (async () => {
+    const sub = await currentSub();
+    if (sub !== null || isOff()) return sub;
+    try {
+      const reg = await registration();
+      const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC) });
+      await save(s);
+      return s;
+    } catch { return null; }
+  })().finally(() => { setTimeout(() => { healing = null; }, 5000); });
+  return healing;
 }
 
 async function save(sub) {
@@ -46,10 +71,12 @@ export async function enablePush() {
   if (sub && b64(sub.options.applicationServerKey || new ArrayBuffer(0)) !== VAPID_PUBLIC) { await sub.unsubscribe(); sub = null; }
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC) });
   await save(sub);
+  offFlag(false);
   return sub;
 }
 
 export async function disablePush() {
+  offFlag(true);
   const sub = await currentSub();
   if (!sub) return;
   try { await rpc('push_unsubscribe', { p_endpoint: sub.endpoint }); } finally { await sub.unsubscribe(); }
@@ -57,7 +84,7 @@ export async function disablePush() {
 
 /** Saat aplikasi dibuka: bila izin sudah diberikan, pastikan langganan HP ini tercatat untuk akun yang sedang masuk. */
 export async function syncPush() {
-  try { const sub = await currentSub(); if (sub) await save(sub); } catch { /* abaikan */ }
+  try { const sub = await healPush(); if (sub) await save(sub); } catch { /* abaikan */ }
 }
 
 /** Pemberitahuan wajib untuk TL/Manager/HR/SM (yang memutuskan pengajuan). */

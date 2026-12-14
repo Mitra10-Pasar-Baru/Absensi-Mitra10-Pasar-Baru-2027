@@ -2,15 +2,15 @@ import { useEffect, useState } from 'preact/hooks';
 import { Bell, BellOff, BellRing, Smartphone, Send } from 'lucide-preact';
 import { useApp } from '../app.jsx';
 import { rpc, errMsg } from '../lib/supabase.js';
-import { pushSupport, currentSub, enablePush, disablePush, pushRequired } from '../lib/push.js';
+import { pushSupport, currentSub, healPush, enablePush, disablePush, pushRequired } from '../lib/push.js';
 import { Bar, Card, Page, Busy, toast, useData, Spinner } from '../components/ui.jsx';
 
 const SNOOZE = 'notif-nanti';
 
 /** Status notifikasi HP ini: { st, sub, refresh } */
-function usePushState() {
+function usePushState(heal = false) {
   const [s, set] = useState({ st: pushSupport(), sub: undefined });
-  const refresh = async () => set({ st: pushSupport(), sub: await currentSub() });
+  const refresh = async () => set({ st: pushSupport(), sub: await (heal ? healPush() : currentSub()) });
   useEffect(() => { refresh(); }, []);
   return [s, refresh];
 }
@@ -25,9 +25,12 @@ function Guide({ st }) {
 /** Kartu ajakan di Beranda (tampil bila HP ini belum aktif). */
 export function NotifCard() {
   const { profile: p } = useApp();
-  const [{ st, sub }, refresh] = usePushState();
+  const [{ st, sub }, refresh] = usePushState(true);
   const [busy, setBusy] = useState(false);
-  const wajib = pushRequired(p);
+  const [devices, setDevices] = useState(0);
+  // Akun ini sudah menerima notifikasi di HP lain (atau di aplikasi lain di HP yang sama): ajakan boleh ditunda.
+  useEffect(() => { if (sub === null) rpc('push_status', { p_endpoint: null }).then((d) => setDevices((d && d.devices) || 0)).catch(() => {}); }, [sub]);
+  const wajib = pushRequired(p) && !devices;
   const [later, setLater] = useState(() => { try { return Number(localStorage.getItem(SNOOZE)) > Date.now(); } catch { return false; } });
   if (sub === undefined || sub || st === 'unsupported') return null;
   if (!wajib && later) return null;
@@ -43,15 +46,16 @@ export function NotifCard() {
         <BellRing size={20} class={`mt-0.5 shrink-0 ${wajib ? 'text-warning' : 'text-info'}`} />
         <div>
           <b>Aktifkan notifikasi di HP ini</b>
-          <div class="text-sm text-base-content/75">{wajib
-            ? 'Pengajuan anggota tim langsung masuk ke HP Anda walau aplikasi tertutup. Wajib untuk yang menyetujui pengajuan.'
+          <div class="text-sm text-base-content/75">{pushRequired(p)
+            ? (wajib ? 'Pengajuan anggota tim langsung masuk ke HP Anda walau aplikasi tertutup. Wajib untuk yang menyetujui pengajuan.'
+                     : 'Notifikasi akun Anda sudah aktif di perangkat lain. Aktifkan juga di sini bila HP ini yang Anda pakai.')
             : 'Dapat kabar saat pengajuan Anda disetujui atau ditolak, walau aplikasi tertutup.'}</div>
         </div>
       </div>
       {st === 'denied' || st === 'ios-install' ? <Guide st={st} /> : (
         <div class="flex gap-2">
           <button class="btn btn-primary btn-sm flex-1" disabled={busy} onClick={on}><Busy busy={busy}><Bell size={16} /> Aktifkan</Busy></button>
-          {!wajib && <button class="btn btn-ghost btn-sm" onClick={() => { try { localStorage.setItem(SNOOZE, String(Date.now() + 7 * 864e5)); } catch { /* abaikan */ } setLater(true); }}>Nanti</button>}
+          {!wajib && <button class="btn btn-ghost btn-sm" onClick={() => { try { localStorage.setItem(SNOOZE, String(Date.now() + (pushRequired(p) ? 1 : 7) * 864e5)); } catch { /* abaikan */ } setLater(true); }}>Nanti</button>}
         </div>
       )}
     </div>
