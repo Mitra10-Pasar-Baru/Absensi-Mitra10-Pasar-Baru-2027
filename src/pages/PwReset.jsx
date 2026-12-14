@@ -8,14 +8,14 @@ import { Bar, Card, Page, useData, toast } from '../components/ui.jsx';
 import Scanner from '../components/Scanner.jsx';
 import QR from '../components/QR.jsx';
 
-// Daftar permintaan reset di halaman Approval (atasan langsung, HR, Store Manager).
+// Daftar permintaan reset di halaman Approval (Manager on duty, HR, Store Manager).
 export function PwResetList() {
-  const [list, , reload] = useData(['pw-pending'], () => rpc('pw_reset_pending'), { refetchInterval: 60_000 });
+  const [list, , reload] = useData(['pw-pending'], () => rpc('pw_reset_pending_v2'), { refetchInterval: 60_000 });
   const [busy, setBusy] = useState(false);
   if (!list || !list.length) return null;
   const reject = async (id) => {
     setBusy(true);
-    try { await rpc('pw_reset_reject', { p_id: id }); toast('Permintaan ditolak'); await reload(); refresh('pw-pending'); } catch (e) { toast(e.message, 'bad'); }
+    try { await rpc('pw_reset_reject_v2', { p_id: id }); toast('Permintaan ditolak'); await reload(); refresh('pw-pending'); } catch (e) { toast(e.message, 'bad'); }
     setBusy(false);
   };
   return (
@@ -31,13 +31,14 @@ export function PwResetList() {
           </div>
         </Card>
       ))}
+      <p class="px-1 text-xs text-base-content/60">Reset kata sandi: karyawan harus <b>hadir di depan Anda</b> membawa ID card. Cukup Manager on duty atau HR, tanpa persetujuan atasan langsung.</p>
     </div>
   );
 }
 
 // Scan ID card karyawan yang meminta -> kode reset tampil.
 export default function PwResetPage({ params }) {
-  const [list] = useData(['pw-pending'], () => rpc('pw_reset_pending'));
+  const [list] = useData(['pw-pending'], () => rpc('pw_reset_pending_v2'));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const [res, setRes] = useState(null);
@@ -46,7 +47,7 @@ export default function PwResetPage({ params }) {
     if (busy) return;
     setBusy(true); setMsg(null);
     try {
-      const out = await rpc('pw_reset_resolve', { p_id: Number(params.id), p_card: text });
+      const out = await rpc('pw_reset_resolve_v2', { p_id: Number(params.id), p_card: text });
       if (!out.ok) {
         setMsg(out.owner ? `QR ini milik ${out.owner}. Pindai ID card ${out.name}.` : `QR tidak dikenal. Pindai ID card ${out.name}.`);
         navigator.vibrate && navigator.vibrate([60, 60, 60]); setTimeout(() => setBusy(false), 2000); return;
