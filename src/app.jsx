@@ -138,7 +138,7 @@ const NotConfigured = () => (
   </Centered>
 );
 
-const SHIFT_ORDER = ['P', 'S', 'M', 'LB', 'L', 'C', 'SK', 'I'];
+const SHIFT_ORDER = ['P', 'S', 'M', 'LB', 'BTG', 'L', 'C', 'SK', 'I'];
 
 const PROFIL_KEY = 'absensi-profil';
 

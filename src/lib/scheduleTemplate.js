@@ -5,9 +5,9 @@ import { daysOfMonth, fmtMonth, fmtDate } from './fmt.js';
 const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 const COLORS = {
   P: ['DCE8FA', '0B4EA2'], S: ['FFF0D6', 'A86B00'], M: ['EDE4FA', '6A3FB5'], LB: ['FFE4CC', 'C2410C'],
-  L: ['EEF1F5', '5D6B7C'], C: ['E2F3E7', '1C7A39'], SK: ['FDE2E2', 'C62828'], I: ['DDF3F1', '0F766E'],
+  BTG: ['E0F2FE', '0369A1'], L: ['EEF1F5', '5D6B7C'], C: ['E2F3E7', '1C7A39'], SK: ['FDE2E2', 'C62828'], I: ['DDF3F1', '0F766E'],
 };
-const ORDER = ['P', 'S', 'M', 'LB', 'L', 'C', 'SK', 'I'];
+const ORDER = ['P', 'S', 'M', 'LB', 'BTG', 'L', 'C', 'SK', 'I'];
 const hm = (t) => (t ? String(t).slice(0, 5).replace(':', '.') : '–');
 const colL = (n) => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
 
