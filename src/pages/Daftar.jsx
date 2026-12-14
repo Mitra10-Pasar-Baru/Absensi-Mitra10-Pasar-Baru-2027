@@ -102,38 +102,87 @@ function BrandSheet({ opt, value, onPick, onClose }) {
 
 export default function Daftar({ query = {} }) {
   const fromDoor = !!query.nik;
-  const [opt, err, reload] = useData(['reg-options'], () => rpc('reg_options'), { staleTime: 300_000 });
   const [f, setF] = useState({ nik: (query.nik || '').trim(), name: '', department: '', role: '', zone: '', brand: '', sup: null });
-  const [chk, setChk] = useState(null);
+  const [chk, setChk] = useState(null); // hasil periksa NIK: { state, nik }
+  const [opt, setOpt] = useState(null); // pilihan form, hanya setelah NIK baru diperiksa
+  const [checking, setChecking] = useState(false);
   const [sheet, setSheet] = useState(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const prev = useMemo(saved, []);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
 
-  useEffect(() => {
-    const nik = f.nik.trim();
-    if (!NIK_RE.test(nik)) { setChk(null); return; }
-    const h = setTimeout(() => rpc('reg_check', { p_nik: nik }).then(setChk).catch(() => setChk(null)), 400);
-    return () => clearTimeout(h);
-  }, [f.nik]);
+  // Langkah 1: NIK diperiksa dulu. Form & daftar atasan baru dibuka bila NIK belum ada di sistem.
+  const check = async (nikIn) => {
+    const nik = (nikIn != null ? nikIn : f.nik).trim();
+    setMsg(null);
+    if (!NIK_RE.test(nik)) { setChk({ state: 'tidak_valid', nik }); return; }
+    setChecking(true);
+    try {
+      const r = await rpc('reg_check', { p_nik: nik });
+      if (r.state === 'baru') setOpt(await rpc('reg_options_for', { p_nik: nik }));
+      setChk({ ...r, nik });
+    } catch (e) { setMsg(e.message); }
+    setChecking(false);
+  };
+  useEffect(() => { if (fromDoor) check(f.nik); }, []);
+  const ubahNik = () => { setChk(null); setOpt(null); setMsg(null); };
 
-  if (err) return <><Head /><div class="p-4"><ErrorBox error={err} onRetry={reload} /></div></>;
-  if (!opt) return <><Head /><Spinner /></>;
+  if (!chk || chk.state !== 'baru' || !opt) {
+    const mineChk = chk && prev.find((x) => x.nik.toUpperCase() === chk.nik.toUpperCase());
+    return (
+      <div class="min-h-screen bg-base-200/50">
+        <Head />
+        <form class="mx-auto flex max-w-xl flex-col gap-3 p-4" onSubmit={(e) => { e.preventDefault(); check(); }}>
+          {prev[0] && !fromDoor && (
+            <a class="rounded-xl bg-primary/10 px-3.5 py-3 text-[13px] leading-relaxed" href={`#/daftar/status?t=${prev[0].t}`}>
+              Anda sudah mengirim pendaftaran <b>{prev[0].name}</b>. <span class="font-bold text-primary">Lihat status →</span>
+            </a>
+          )}
+          <div class="rounded-xl bg-primary/10 px-3.5 py-3 text-[12.5px] leading-relaxed">
+            <b>Langkah 1 dari 2.</b> Masukkan NIK sesuai slip / surat penempatan dari HR. NIK diperiksa dulu sebelum form dibuka.
+          </div>
+          <Sec title="NIK">
+            <div>
+              <input class={`input input-lg w-full text-[15px] ${chk && chk.state === 'tidak_valid' ? 'input-error' : ''}`} inputMode="text" autoCapitalize="characters" maxLength={30} placeholder="mis. 2410587"
+                value={f.nik} onInput={(e) => { set('nik', e.currentTarget.value.replace(/\s/g, '')); if (chk) setChk(null); }} autoFocus={!fromDoor} />
+              {chk && chk.state === 'tidak_valid' && <div class="mt-2 rounded-xl bg-error/10 p-3 text-[12.5px] leading-relaxed text-error"><b>NIK tidak valid.</b> NIK berisi 3–30 huruf/angka tanpa spasi. Periksa slip dari HR.</div>}
+              {chk && chk.state === 'terdaftar' && (
+                <div class="mt-2 flex flex-col gap-2">
+                  <div class="rounded-xl bg-success/10 p-3 text-[12.5px] leading-relaxed"><b>NIK ini sudah terdaftar.</b> Anda tidak perlu daftar lagi.</div>
+                  <a class="btn btn-primary" href={`#/aktivasi?nik=${encodeURIComponent(chk.nik)}`}>Aktifkan akun (punya kode dari HR)</a>
+                  <a class="btn btn-soft btn-primary" href="#/login">Sudah punya sandi? Masuk</a>
+                  <a class="btn btn-outline btn-primary" href="#/lupa">Lupa password</a>
+                </div>
+              )}
+              {chk && chk.state === 'menunggu' && (
+                <div class="mt-2 flex flex-col gap-2">
+                  <div class="rounded-xl bg-warning/15 p-3 text-[12.5px] leading-relaxed"><b>NIK ini sudah mendaftar</b> dan sedang menunggu verifikasi atasan / HR.</div>
+                  {mineChk ? <a class="btn btn-soft btn-primary" href={`#/daftar/status?t=${mineChk.t}`}>Lihat status</a> : <div class="text-center text-xs text-base-content/60">Belum diproses? Hubungi atasan Anda.</div>}
+                </div>
+              )}
+            </div>
+          </Sec>
+          {msg && <div role="alert" class="alert alert-error alert-soft text-sm">{msg}</div>}
+          {!(chk && (chk.state === 'terdaftar' || chk.state === 'menunggu')) && (
+            <button class="btn btn-primary btn-lg w-full text-[15px]" disabled={checking || !f.nik.trim()}><Busy busy={checking}>Periksa NIK</Busy></button>
+          )}
+          <p class="text-center text-sm"><a class="link link-hover text-base-content/60" href="#/login">← Kembali ke halaman masuk</a></p>
+        </form>
+      </div>
+    );
+  }
 
   const auto = f.department && f.role ? opt.auto[f.department][f.role] : null;
   const sales = f.department === 'Sales';
-  const nikOk = NIK_RE.test(f.nik.trim());
-  const blocked = chk && (chk.state === 'terdaftar' || chk.state === 'menunggu');
   const pickBrand = sales && !(auto && auto.brand);
-  const ready = nikOk && !blocked && f.name.trim().length >= 2 && f.department && f.role && f.sup && (!sales || (f.zone && (!pickBrand || f.brand.trim())));
-  const mine = prev.find((x) => x.nik.toUpperCase() === f.nik.trim().toUpperCase());
+  const ready = f.name.trim().length >= 2 && f.department && f.role && f.sup && (!sales || (f.zone && (!pickBrand || f.brand.trim())));
 
   const submit = async () => {
     setBusy(true); setMsg(null);
     try {
-      const r = await rpc('reg_submit', { p: { nik: f.nik.trim(), name: f.name, department: f.department, role: f.role, zone: f.zone || null, brand: pickBrand ? f.brand || null : null, supervisor_id: f.sup.id } });
-      remember(r.token, f.nik.trim().toUpperCase(), f.name.trim());
+      const r = await rpc('reg_submit', { p: { nik: chk.nik, name: f.name, department: f.department, role: f.role, zone: f.zone || null, brand: pickBrand ? f.brand || null : null, supervisor_id: f.sup.id } });
+      remember(r.token, chk.nik.toUpperCase(), f.name.trim());
       location.hash = `/daftar/status?t=${r.token}`;
     } catch (e) { setMsg(e.message); }
     setBusy(false);
@@ -143,36 +192,18 @@ export default function Daftar({ query = {} }) {
     <div class="min-h-screen bg-base-200/50">
       <Head />
       <div class="mx-auto flex max-w-xl flex-col gap-3 p-4 pb-40">
-        {prev[0] && !fromDoor && (
-          <a class="rounded-xl bg-primary/10 px-3.5 py-3 text-[13px] leading-relaxed" href={`#/daftar/status?t=${prev[0].t}`}>
-            Anda sudah mengirim pendaftaran <b>{prev[0].name}</b>. <span class="font-bold text-primary">Lihat status →</span>
-          </a>
-        )}
         <div class={`rounded-xl px-3.5 py-3 text-[12.5px] leading-relaxed ${fromDoor ? 'bg-warning/20 text-warning-content' : 'bg-primary/10'}`}>
           {fromDoor ? <><b>QR ID card Anda belum terdaftar.</b> Isi sesuai data karyawan Anda. Setelah diverifikasi atasan / HR, ID card langsung bisa dipakai absen.</>
-            : <><b>Daftar data karyawan.</b> Isi sesuai data karyawan Anda. Setelah disetujui atasan / HR, QR absen langsung muncul di halaman ini.</>}
+            : <><b>Langkah 2 dari 2.</b> Isi sesuai data karyawan Anda. Setelah disetujui atasan / HR, QR absen langsung muncul di halaman ini.</>}
         </div>
 
         <Sec title="Identitas">
           <div>
-            <Lbl t="NIK" hint={fromDoor ? null : 'Lihat di slip / surat penempatan dari HR'} />
-            {fromDoor ? (
-              <div class="flex items-center gap-2 rounded-xl border-[1.5px] border-base-300 bg-base-200/60 px-3 py-3 text-[15px]"><span class="flex-1">{f.nik}</span><span class="rounded-md bg-success/15 px-1.5 py-0.5 text-[11px] font-bold text-success">dari QR</span></div>
-            ) : (
-              <input class={`input input-lg w-full text-[15px] ${f.nik && !nikOk ? 'input-error' : ''}`} inputMode="text" autoCapitalize="characters" maxLength={30} placeholder="mis. 2410587"
-                value={f.nik} onInput={(e) => set('nik', e.currentTarget.value.replace(/\s/g, ''))} />
-            )}
-            {f.nik && !nikOk && <div class="mt-1 text-xs text-error">NIK berisi 3–30 huruf/angka tanpa spasi.</div>}
-            {chk && chk.state === 'terdaftar' && (
-              <div class="mt-2 rounded-xl bg-success/10 p-3 text-[12.5px] leading-relaxed">
-                <b>NIK ini sudah terdaftar.</b> Tidak perlu daftar lagi. Tunjukkan QR Saya dari aplikasi, atau <a class="link link-primary font-semibold" href={`#/aktivasi?nik=${encodeURIComponent(f.nik.trim())}`}>aktifkan akun</a> bila punya kode aktivasi. Masih tidak bisa absen? Hubungi HR.
-              </div>
-            )}
-            {chk && chk.state === 'menunggu' && (
-              <div class="mt-2 rounded-xl bg-warning/15 p-3 text-[12.5px] leading-relaxed">
-                <b>NIK ini sudah mendaftar</b> dan sedang menunggu verifikasi. {mine ? <a class="link link-primary font-semibold" href={`#/daftar/status?t=${mine.t}`}>Lihat status</a> : 'Hubungi atasan Anda agar segera diverifikasi.'}
-              </div>
-            )}
+            <Lbl t="NIK" />
+            <div class="flex items-center gap-2 rounded-xl border-[1.5px] border-base-300 bg-base-200/60 px-3 py-3 text-[15px]">
+              <span class="flex-1">{chk.nik}</span><span class="rounded-md bg-success/15 px-1.5 py-0.5 text-[11px] font-bold text-success">{fromDoor ? 'dari QR' : 'diperiksa'}</span>
+              {!fromDoor && <button type="button" class="link link-primary text-xs font-semibold" onClick={ubahNik}>Ubah</button>}
+            </div>
           </div>
           <div>
             <Lbl t="Nama karyawan" hint="Sesuai KTP / ID card" />

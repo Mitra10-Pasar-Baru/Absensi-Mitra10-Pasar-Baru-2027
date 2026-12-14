@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { KeyRound, LogIn, Tablet, Send } from 'lucide-preact';
+import { KeyRound, LogIn, Send, UserPlus } from 'lucide-preact';
 import { supabase, nikToEmail, errMsg, DEMO, rpc } from '../lib/supabase.js';
 import { DemoAccounts } from '../demo/DemoAccounts.jsx';
 
@@ -45,15 +45,9 @@ export default function Login() {
           <button class="btn btn-primary" disabled={busy}>{busy ? <span class="loading loading-spinner loading-sm" /> : <LogIn size={18} />} Masuk</button>
         </div>
       </form>
-      <a class="btn btn-outline btn-primary mb-3 w-full border-2" href="#/lupa"><KeyRound size={18} /> Lupa kata sandi?</a>
-      <div class="card card-border mb-3 bg-base-100">
-        <div class="card-body p-5">
-          <b>Karyawan baru?</b>
-          <p class="text-sm text-base-content/60">Minta <b>slip aktivasi</b> ke HR, lalu buat kata sandi Anda.</p>
-          <a class="btn btn-soft btn-primary" href="#/aktivasi"><KeyRound size={18} /> Aktivasi akun</a>
-        </div>
-      </div>
-      <p class="text-center text-sm"><a class="link link-hover inline-flex items-center gap-1 text-base-content/60" href="#/kiosk"><Tablet size={14} /> Mode tablet pintu karyawan</a></p>
+      <a class="btn btn-outline btn-primary mb-3 w-full border-2" href="#/daftar"><UserPlus size={18} /> Daftar karyawan baru</a>
+      <a class="btn btn-outline btn-primary mb-3 w-full border-2" href="#/lupa"><KeyRound size={18} /> Lupa password</a>
+      <p class="text-center text-sm text-base-content/60">Belum punya akun atau punya kode aktivasi dari HR? Pilih <b>Daftar karyawan baru</b>.</p>
     </div>
   );
 }
@@ -74,16 +68,17 @@ export function Forgot() {
       <Brand />
       <form class="card card-border mb-3 bg-base-100" onSubmit={submit}>
         <div class="card-body gap-3 p-5">
-          <h2 class="card-title"><KeyRound size={20} /> Lupa kata sandi</h2>
+          <h2 class="card-title"><KeyRound size={20} /> Lupa password</h2>
           <p class="text-sm text-base-content/60">Masukkan NIK/Salper Anda. Permintaan dikirim ke atasan langsung untuk diverifikasi tatap muka.</p>
           <label class="floating-label"><span>NIK/Salper</span>
             <input class="input w-full" placeholder="NIK/Salper" value={nik} onInput={(e) => setNik(e.target.value)} autocapitalize="characters" required disabled={!!done} /></label>
           {err && <div role="alert" class="alert alert-error alert-soft text-sm">{err}</div>}
+          {err && /tidak ditemukan/i.test(err) && <a class="btn btn-outline btn-primary" href="#/daftar">Belum terdaftar? Daftar karyawan baru</a>}
           {!done && <button class="btn btn-primary" disabled={busy}>{busy ? <span class="loading loading-spinner loading-sm" /> : <Send size={18} />} Kirim permintaan</button>}
           {done && (
             <div class="rounded-box border border-success/40 bg-success/10 p-3 text-sm">
               <b class="text-success">✓ Permintaan terkirim</b>
-              <p class="mt-1">Temui {done.atasan ? <>atasan Anda, <b>{done.atasan}</b> ({done.atasan_peran})</> : <b>HR</b>} dan bawa <b>ID card</b> Anda. Setelah ID card dipindai, kode reset akan ditunjukkan.</p>
+              <p class="mt-1">Temui {done.ada_atasan ? <b>atasan langsung Anda</b> : <b>HR</b>} dan bawa <b>ID card</b> Anda. Setelah ID card dipindai, kode reset akan ditunjukkan.</p>
               <p class="mt-1 text-xs text-base-content/60">Berlaku 24 jam · atasan tidak ada? HR juga bisa memproses.</p>
             </div>
           )}
