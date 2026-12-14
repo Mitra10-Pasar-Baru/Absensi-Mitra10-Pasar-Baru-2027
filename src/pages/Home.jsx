@@ -10,13 +10,14 @@ import { BreakCard, PulangCard, BesokCard, PulangApprove, useMyDay } from './Hom
 export default function Home() {
   const { profile: p, pending } = useApp();
   const [data, err, , loading] = useData(['home', p.id], async () => {
-    const [att, rep, reqs] = await Promise.all([
-      select(supabase.from('attendance').select('*').eq('employee_id', p.id).order('work_date', { ascending: false }).limit(1)),
-      rpc('report_month', { p_month: monthStart(p.today) }),
+    const [att, reqs] = await Promise.all([
+      select(supabase.from('attendance').select('work_date,check_in,check_out,late_minutes').eq('employee_id', p.id).order('work_date', { ascending: false }).limit(1)),
       rpc('my_requests', { p_limit: 3 }),
     ]);
-    return { att: att[0], rep: rep.find((r) => r.employee_id === p.id), reqs };
+    return { att: att[0], reqs };
   });
+  // Rekap bulan ini hanya untuk diri sendiri (dulu menghitung seluruh toko); dimuat terpisah agar tidak menahan bagian lain.
+  const [rep] = useData(['home-month', p.id, monthStart(p.today)], () => rpc('my_month', { p_month: monthStart(p.today) }), { staleTime: 120_000 });
 
   const [day, , reloadDay] = useMyDay(p.id);
   const approver = !p.lp_pintu && (p.role !== 'staff' || p.has_subordinates);
@@ -25,7 +26,8 @@ export default function Home() {
   const att = data && data.att;
   const open = att && att.check_in && !att.check_out;
   const today = att && att.work_date === p.today;
-  const r = (data && data.rep) || {};
+  const r = rep || {};
+  const N = (v) => (rep ? v || 0 : <span class="loading loading-dots loading-xs" />);
 
   return (
     <>
@@ -57,9 +59,9 @@ export default function Home() {
         )}
 
         <div class="mb-3 grid grid-cols-4 divide-x divide-base-300 rounded-box border border-base-300 bg-base-100">
-          <div class="px-2 py-2.5"><div class="text-xs text-base-content/60">Hadir</div><div class="text-2xl font-extrabold">{r.hadir || 0}</div><div class="text-[11px] leading-tight text-base-content/60">hari bulan ini</div></div>
-          <div class="px-2 py-2.5"><div class="text-xs text-base-content/60">Telat</div><div class={`text-2xl font-extrabold ${r.telat ? 'text-warning' : ''}`}>{r.telat || 0}x</div><div class="text-[11px] leading-tight text-base-content/60">{r.telat_menit || 0} menit</div></div>
-          <div class="px-2 py-2.5"><div class="text-xs text-base-content/60">Alpa</div><div class={`text-2xl font-extrabold ${r.alpa ? 'text-error' : ''}`}>{r.alpa || 0}</div><div class="text-[11px] leading-tight text-base-content/60">hari</div></div>
+          <div class="px-2 py-2.5"><div class="text-xs text-base-content/60">Hadir</div><div class="text-2xl font-extrabold">{N(r.hadir)}</div><div class="text-[11px] leading-tight text-base-content/60">hari bulan ini</div></div>
+          <div class="px-2 py-2.5"><div class="text-xs text-base-content/60">Telat</div><div class={`text-2xl font-extrabold ${r.telat ? 'text-warning' : ''}`}>{N(r.telat)}{rep ? 'x' : ''}</div><div class="text-[11px] leading-tight text-base-content/60">{rep ? `${r.telat_menit || 0} menit` : '\u00a0'}</div></div>
+          <div class="px-2 py-2.5"><div class="text-xs text-base-content/60">Alpa</div><div class={`text-2xl font-extrabold ${r.alpa ? 'text-error' : ''}`}>{N(r.alpa)}</div><div class="text-[11px] leading-tight text-base-content/60">hari</div></div>
           <div class="px-2 py-2.5"><div class="text-xs text-base-content/60">Sisa cuti</div><div class="text-2xl font-extrabold">{p.leave_quota - p.leave_used}</div><div class="text-[11px] leading-tight text-base-content/60">hari tahun ini</div></div>
         </div>
         {err && <p class="text-sm text-error">{err.message}</p>}
