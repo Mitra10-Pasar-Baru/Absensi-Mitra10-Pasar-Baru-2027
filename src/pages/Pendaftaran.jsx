@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { RefreshCw, Check, AlertTriangle, Pencil, Link2, Search } from 'lucide-preact';
 import { rpc, errMsg, supabase, select } from '../lib/supabase.js';
 import { refresh } from '../lib/query.js';
-import { Bar, Card, Avatar, Spinner, ErrorBox, Empty, useData, Page, Sheet, Busy, toast } from '../components/ui.jsx';
+import { Bar, Card, Avatar, Spinner, ErrorBox, Empty, useData, Page, Sheet, Busy, toast, useJarakJauh } from '../components/ui.jsx';
 import Scanner from '../components/Scanner.jsx';
 import { useApp } from '../app.jsx';
 
@@ -113,7 +113,7 @@ function UnknownCards() {
 /** Detail + koreksi + setujui / tolak (cukup satu pemverifikasi). */
 function Detail({ id, onClose }) {
   const { profile } = useApp();
-  const free = profile.role === 'hr' || profile.role === 'store_manager';
+  const free = useJarakJauh(profile.role);
   const [r, err, reload] = useData(['reg', id], () => rpc('reg_get', { p_id: id }));
   const [opt] = useData(['reg-options'], () => rpc('reg_options'), { staleTime: 300_000 });
   const [edit, setEdit] = useState(false);

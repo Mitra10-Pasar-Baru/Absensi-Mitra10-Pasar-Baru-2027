@@ -5,7 +5,7 @@ import { supabase, rpc, select } from '../lib/supabase.js';
 import { go } from '../lib/router.js';
 import { refresh } from '../lib/query.js';
 import { REQ_LABEL, reqSummary, fmtDate, fmtDateTime } from '../lib/fmt.js';
-import { Bar, Card, Spinner, ErrorBox, Empty, useData, toast, StatusBadge, Row, Page, Field } from '../components/ui.jsx';
+import { Bar, Card, Spinner, ErrorBox, Empty, useData, toast, StatusBadge, Row, Page, Field, useJarakJauh } from '../components/ui.jsx';
 import Scanner from '../components/Scanner.jsx';
 import { RequestInfo } from './Requests.jsx';
 import { TlPendingList } from './TlSchedule.jsx';
@@ -40,7 +40,7 @@ export default function Approvals() {
         )}
         <TlPendingList />
         <div class="mt-3"><PwResetList /></div>
-        <p class="text-sm text-base-content/60">Buka pengajuan dari daftar di atas atau pindai QR pengajuan di HP pemohon. Setujui wajib dikonfirmasi dengan scan ID card Anda sendiri (HR & Store Manager boleh jarak jauh). Bila Team Leader berhalangan (libur, cuti, sakit, izin, atau belum merespons 2 jam), Team Leader lain bisa menyetujui sebagai wakil, lalu pengajuan tetap perlu persetujuan Manager. Manager, HR, dan Store Manager bisa memutuskan pengajuan siapa pun.</p>
+        <p class="text-sm text-base-content/60">Buka pengajuan dari daftar di atas atau pindai QR pengajuan di HP pemohon. Setujui wajib dikonfirmasi dengan scan ID card Anda sendiri (HR boleh jarak jauh; Store Manager hanya saat jadwal Libur/Cuti). Bila Team Leader berhalangan (libur, cuti, sakit, izin, atau belum merespons 2 jam), Team Leader lain bisa menyetujui sebagai wakil, lalu pengajuan tetap perlu persetujuan Manager. Manager, HR, dan Store Manager bisa memutuskan pengajuan siapa pun.</p>
       </Page>
     </>
   );
@@ -109,7 +109,7 @@ export function ApprovalDetail({ params }) {
   const [cardMsg, setCardMsg] = useState(null);
   const [done, setDone] = useState(null);
   const scanToken = sessionStorage.getItem(`scan:${params.id}`);
-  const remoteOk = ['hr', 'store_manager'].includes(p.role);
+  const remoteOk = useJarakJauh(p.role);
 
   const decide = async (approve, card = null) => {
     setBusy(true);
@@ -188,7 +188,7 @@ export function ApprovalDetail({ params }) {
             </div>
             {remoteOk && r.decide_as !== 'wakil' && (<>
               <button class="btn btn-outline btn-primary mt-2 w-full border-dashed" disabled={busy} onClick={() => decide(true)}>Setujui jarak jauh (tanpa scan)</button>
-              <p class="mt-1 text-xs text-base-content/60">Khusus HR & Store Manager saat di luar toko / tidak membawa ID card. Tercatat di log audit sebagai "disetujui jarak jauh".</p>
+              <p class="mt-1 text-xs text-base-content/60">Khusus HR, dan Store Manager saat jadwal Libur/Cuti. Tercatat di log audit sebagai "disetujui jarak jauh".</p>
             </>)}
           </>) : r.status === 'pending'
             ? <Card>Pengajuan ini menunggu keputusan {r.final_approver ? r.final_approver.name : r.approver ? r.approver.name : 'atasan langsung'}.</Card>

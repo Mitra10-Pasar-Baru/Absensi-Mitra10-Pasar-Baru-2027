@@ -4,7 +4,7 @@ import { rpc } from '../lib/supabase.js';
 import { appUrl, go } from '../lib/router.js';
 import { refresh } from '../lib/query.js';
 import { fmtDateTime } from '../lib/fmt.js';
-import { Bar, Card, Page, useData, toast } from '../components/ui.jsx';
+import { Bar, Card, Page, useData, toast, useJarakJauh } from '../components/ui.jsx';
 import Scanner from '../components/Scanner.jsx';
 import QR from '../components/QR.jsx';
 import { useApp } from '../app.jsx';
@@ -12,7 +12,8 @@ import { useApp } from '../app.jsx';
 // Daftar permintaan reset di halaman Approval (Manager on duty, HR, Store Manager).
 export function PwResetList() {
   const { profile } = useApp();
-  const sm = profile && profile.role === 'store_manager';
+  const jauhOk = useJarakJauh(profile && profile.role);
+  const sm = profile && profile.role === 'store_manager' && jauhOk;
   const [list, , reload] = useData(['pw-pending'], () => rpc('pw_reset_pending_v2'), { refetchInterval: 60_000 });
   const [busy, setBusy] = useState(false);
   if (!list || !list.length) return null;
@@ -37,7 +38,7 @@ export function PwResetList() {
           {sm && <a class="link link-primary mt-2 block text-center text-sm font-bold" href={`#/reset/${r.id}`}>atau scan ID card karyawan</a>}
         </Card>
       ))}
-      <p class="px-1 text-xs text-base-content/60">Reset kata sandi: karyawan harus <b>hadir di depan Anda</b> membawa ID card. Cukup Manager on duty atau HR, tanpa persetujuan atasan langsung.{sm && <> Khusus Store Manager: boleh menyetujui jarak jauh tanpa scan, tercatat di log audit sebagai "disetujui jarak jauh".</>}</p>
+      <p class="px-1 text-xs text-base-content/60">Reset kata sandi: karyawan harus <b>hadir di depan Anda</b> membawa ID card. Cukup Manager on duty atau HR, tanpa persetujuan atasan langsung.{sm && <> Khusus Store Manager saat jadwal Libur/Cuti: boleh menyetujui jarak jauh tanpa scan, tercatat di log audit sebagai "disetujui jarak jauh".</>}</p>
     </div>
   );
 }
@@ -45,7 +46,8 @@ export function PwResetList() {
 // Scan ID card karyawan yang meminta -> kode reset tampil.
 export default function PwResetPage({ params, query }) {
   const { profile } = useApp();
-  const jauh = query && query.jauh === '1' && profile && profile.role === 'store_manager';
+  const bolehJauh = useJarakJauh(profile && profile.role);
+  const jauh = query && query.jauh === '1' && profile && profile.role === 'store_manager' && bolehJauh;
   const [list] = useData(['pw-pending'], () => rpc('pw_reset_pending_v2'));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);

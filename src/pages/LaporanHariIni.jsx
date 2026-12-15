@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { RefreshCw, ChevronDown, ChevronRight, X } from 'lucide-preact';
 import { rpc } from '../lib/supabase.js';
 import { REQ_LABEL } from '../lib/fmt.js';
-import { Bar, Card, Avatar, Spinner, ErrorBox, Empty, useData, Page } from '../components/ui.jsx';
+import { Bar, Card, Avatar, Spinner, ErrorBox, Empty, useData, Page, useJarakJauh } from '../components/ui.jsx';
 import { KetSheet, KET } from './BelumDatang.jsx';
 import { useApp } from '../app.jsx';
 
@@ -64,6 +64,7 @@ function Section({ title, n, cls, open, onToggle, children }) {
 /** Laporan ringkasan absensi hari berjalan (TL: timnya, Manager: bagiannya, HR/SM: semua). */
 export default function LaporanHariIni({ query = {} }) {
   const { profile: p } = useApp();
+  const jauh = useJarakJauh(p.role);
   const [jam, setJam] = useState(query.jam || null);
   const [filter, setFilter] = useState(null); // sesuai|terlambat|belum|tukar|sakit|izin|tanpa_ket|belum_diisi
   const [open, setOpen] = useState({ belum: true, tukar: true, terlambat: true, sesuai: false });
@@ -145,7 +146,7 @@ export default function LaporanHariIni({ query = {} }) {
           </>)}
         </>)}
       </Page>
-      {ket && <KetSheet m={ket} needScan={!['hr', 'store_manager'].includes(p.role)} onClose={() => setKet(null)} onDone={() => { setKet(null); reload(); }} />}
+      {ket && <KetSheet m={ket} needScan={!jauh} onClose={() => setKet(null)} onDone={() => { setKet(null); reload(); }} />}
     </>
   );
 }
