@@ -82,6 +82,13 @@ export function Toaster() {
  * Pemuat data berbasis TanStack Query: data di-cache per kunci sehingga pindah halaman terasa instan.
  * const [data, error, reload, loading] = useData(['kunci', ...], fn)
  */
+// Boleh menyetujui tanpa scan ID card hari ini? (HR; Store Manager hanya saat jadwal Libur/Cuti)
+export function useJarakJauh(role) {
+  const on = role === 'hr' || role === 'store_manager';
+  const q = useQuery({ queryKey: ['jarak-jauh'], enabled: on, staleTime: 300_000, queryFn: () => import('../lib/supabase.js').then((m) => m.rpc('my_jarak_jauh')) });
+  return on && q.data === true;
+}
+
 export function useData(key, fn, opts = {}) {
   // Lewat jembatan Google: polling diperlambat 2x agar hemat kuota Apps Script.
   const o = isBridge() && typeof opts.refetchInterval === 'number' ? { ...opts, refetchInterval: opts.refetchInterval * 2 } : opts;

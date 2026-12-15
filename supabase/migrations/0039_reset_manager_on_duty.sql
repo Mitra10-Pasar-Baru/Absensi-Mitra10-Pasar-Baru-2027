@@ -4,12 +4,31 @@
 --  - Fungsi baru *_v2 dipakai build uji: yang boleh memproses = HR, Store Manager,
 --    dan Manager yang sedang on duty (scan masuk, belum pulang). Bila tidak ada
 --    Manager on duty, semua Manager boleh. Team Leader/atasan langsung tidak lagi.
---    Store Manager boleh menyetujui tanpa scan ID card (p_card kosong), tercatat "jarak jauh".
+--    Store Manager boleh menyetujui tanpa scan ID card (p_card kosong) hanya saat jadwalnya L/C.
+--  - jarak_jauh_ok_ / my_jarak_jauh(): aturan "tanpa scan" baru (HR, atau SM saat L/C).
 --  - request_password_reset() menambah daftar Manager & HR yang sedang bertugas
 --    (field baru, aplikasi live mengabaikannya).
 --  Saat naik live: 0040 mengganti pw_reset_can_ & notifikasi ke aturan yang sama.
 -- Aman dijalankan ulang.
 -- =====================================================================
+
+-- Boleh menyetujui jarak jauh (tanpa scan ID card)?  HR: ya (seperti sekarang).
+-- Store Manager: hanya bila jadwalnya hari ini L (Libur) atau C (Cuti). Permintaan Erik 15 Des 2026.
+create or replace function jarak_jauh_ok_(p_emp uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from employees e where e.id = p_emp and e.active and (e.role = 'hr'
+    or (e.role = 'store_manager' and exists (select 1 from schedules s where s.employee_id = e.id
+          and s.work_date = local_today() and s.shift_code in ('L', 'C')))))
+$$;
+revoke execute on function jarak_jauh_ok_(uuid) from public, anon, authenticated;
+
+-- Untuk tampilan: apakah saya boleh menyetujui tanpa scan hari ini.
+create or replace function my_jarak_jauh() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(jarak_jauh_ok_((select id from employees where user_id = auth.uid() and active limit 1)), false)
+$$;
+revoke execute on function my_jarak_jauh() from public, anon;
+grant execute on function my_jarak_jauh() to authenticated;
 
 create or replace function pw_reset_duty_(p_me employees) returns boolean
 language sql stable security definer set search_path = public as $$
@@ -44,8 +63,9 @@ begin
   if e.id = v_me.id then raise exception 'Tidak bisa memproses permintaan untuk diri sendiri'; end if;
   if e.role = 'store_manager' and v_me.role <> 'store_manager' then raise exception 'Hanya Store Manager'; end if;
   if nullif(trim(coalesce(p_card, '')), '') is null then
-    -- Tanpa scan ID card: khusus Store Manager (jarak jauh).
-    if v_me.role <> 'store_manager' then raise exception 'Wajib scan ID card karyawan'; end if;
+    -- Tanpa scan ID card: khusus Store Manager yang hari ini Libur/Cuti.
+    if v_me.role <> 'store_manager' or not jarak_jauh_ok_(v_me.id) then
+      raise exception 'Wajib scan ID card karyawan. Tanpa scan hanya untuk Store Manager saat jadwal Libur/Cuti.'; end if;
     v_code := issue_code_(e.id, interval '24 hours');
     update pw_reset_requests set status = 'selesai', handled_by = v_me.id, handled_at = now() where id = p_id;
     perform audit('Mereset kata sandi (disetujui jarak jauh, tanpa scan)', jsonb_build_object('nik', e.nik, 'nama', e.name, 'oleh_peran', role_label(v_me.role)));

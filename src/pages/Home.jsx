@@ -4,7 +4,7 @@ import { supabase, rpc, select } from '../lib/supabase.js';
 import { fmtDateLong, fmtTime, monthStart, REQ_LABEL, reqSummary } from '../lib/fmt.js';
 import { UploadReminder } from './UploadSchedule.jsx';
 import { NotifCard } from './Notif.jsx';
-import { Bar, Card, Badge, StatusBadge, Avatar, useData, Spinner, Row, Page } from '../components/ui.jsx';
+import { Bar, Card, Badge, StatusBadge, Avatar, useData, Spinner, Row, Page, useJarakJauh } from '../components/ui.jsx';
 import { BreakCard, PulangCard, BesokCard, PulangApprove, useMyDay } from './HomeExtra.jsx';
 
 export default function Home() {
@@ -21,7 +21,7 @@ export default function Home() {
 
   const [day, , reloadDay] = useMyDay(p.id);
   const approver = !p.lp_pintu && (p.role !== 'staff' || p.has_subordinates);
-  const free = p.role === 'hr' || p.role === 'store_manager';
+  const free = useJarakJauh(p.role);
   const sh = p.today_shift;
   const att = data && data.att;
   const open = att && att.check_in && !att.check_out;
