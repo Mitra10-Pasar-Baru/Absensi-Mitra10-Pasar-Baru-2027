@@ -4,7 +4,7 @@ import { useContext, useEffect, useState } from 'preact/hooks';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Home as IHome, CalendarDays, FilePen, CheckCheck, Menu as IMenu, ShieldCheck } from 'lucide-preact';
 import { configured, supabase, rpc, select } from './lib/supabase.js';
-import { useRoute, match, go } from './lib/router.js';
+import { useRoute, match, go, keSalesCenter } from './lib/router.js';
 import { Toaster, Spinner } from './components/ui.jsx';
 import Guard from './components/Guard.jsx';
 
@@ -216,6 +216,9 @@ export default function App() {
   if (route.path === '/aktivasi' || route.path === '/login' || route.path === '/lupa') { go(profile.lp_pintu ? '/lp' : '/'); return null; }
   // Akun LP-PK (akun bersama di HP pintu) hanya membuka rekap LP dan menu.
   if (profile.lp_pintu && route.path !== '/lp' && route.path !== '/menu') { go('/lp'); return null; }
+
+  // Dibuka di luar Sales Center: kembali ke Sales Center (banner MITRA10 di atas).
+  if (!profile.lp_pintu && keSalesCenter()) return <Spinner />;
 
   // Tablet pintu LP-PK: layar penuh landscape tanpa menu bawah.
   if (profile.lp_pintu && route.path === '/lp') {
