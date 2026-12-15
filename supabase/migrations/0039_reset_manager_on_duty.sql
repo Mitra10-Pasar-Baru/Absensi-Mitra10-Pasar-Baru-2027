@@ -4,6 +4,7 @@
 --  - Fungsi baru *_v2 dipakai build uji: yang boleh memproses = HR, Store Manager,
 --    dan Manager yang sedang on duty (scan masuk, belum pulang). Bila tidak ada
 --    Manager on duty, semua Manager boleh. Team Leader/atasan langsung tidak lagi.
+--    Store Manager boleh menyetujui tanpa scan ID card (p_card kosong), tercatat "jarak jauh".
 --  - request_password_reset() menambah daftar Manager & HR yang sedang bertugas
 --    (field baru, aplikasi live mengabaikannya).
 --  Saat naik live: 0040 mengganti pw_reset_can_ & notifikasi ke aturan yang sama.
@@ -42,6 +43,14 @@ begin
   select * into e from employees where id = r.employee_id;
   if e.id = v_me.id then raise exception 'Tidak bisa memproses permintaan untuk diri sendiri'; end if;
   if e.role = 'store_manager' and v_me.role <> 'store_manager' then raise exception 'Hanya Store Manager'; end if;
+  if nullif(trim(coalesce(p_card, '')), '') is null then
+    -- Tanpa scan ID card: khusus Store Manager (jarak jauh).
+    if v_me.role <> 'store_manager' then raise exception 'Wajib scan ID card karyawan'; end if;
+    v_code := issue_code_(e.id, interval '24 hours');
+    update pw_reset_requests set status = 'selesai', handled_by = v_me.id, handled_at = now() where id = p_id;
+    perform audit('Mereset kata sandi (disetujui jarak jauh, tanpa scan)', jsonb_build_object('nik', e.nik, 'nama', e.name, 'oleh_peran', role_label(v_me.role)));
+    return jsonb_build_object('ok', true, 'remote', true, 'code', v_code, 'nik', e.nik, 'name', e.name, 'expires', now() + interval '24 hours');
+  end if;
   select * into o from emp_by_qr(p_card);
   if o.id is distinct from e.id then
     perform audit('Scan ID card reset kata sandi gagal', jsonb_build_object('untuk', e.name, 'qr_milik', coalesce(o.name, 'tidak dikenal')));

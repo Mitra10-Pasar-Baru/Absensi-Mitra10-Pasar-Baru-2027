@@ -52,6 +52,15 @@ select pg_temp.check('kartu salah', (pw_reset_resolve_v2(:rid2, 'M10-salah')->>'
 select pw_reset_resolve_v2(:rid2, :'st_nik') as res \gset
 reset role;
 select pg_temp.check('kode dibuat oleh Riki', (:'res'::jsonb->>'ok') = 'true' and (select handled_by from pw_reset_requests where id = :rid2) = :'mg2');
+-- tanpa scan: hanya SM
+set role anon; select request_password_reset(:'st_nik'); reset role;
+select id as rid3 from pw_reset_requests where employee_id = :'st' and status = 'menunggu' \gset
+select pg_temp.as_('00000000-0000-0000-0000-0000000000f2');
+do $$ begin perform pw_reset_resolve_v2(currval(pg_get_serial_sequence('pw_reset_requests','id')), null); raise exception 'SALAH'; exception when others then if sqlerrm = 'SALAH' then raise; end if; end $$;
+select pg_temp.as_(:'sm_u');
+select pw_reset_resolve_v2(:rid3, null) as res3 \gset
+reset role;
+select pg_temp.check('SM tanpa scan → kode, remote', (:'res3'::jsonb->>'remote') = 'true' and (select handled_by from pw_reset_requests where id = :rid3) = :'sm');
 -- live (0040): fungsi lama ikut aturan baru
 select pg_temp.as_(:'tl_u');
 select pg_temp.check('TL tidak lihat (lama, setelah 0040)', jsonb_array_length(pw_reset_pending()) = 0);
