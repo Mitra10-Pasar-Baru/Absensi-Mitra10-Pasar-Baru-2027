@@ -80,20 +80,27 @@ function TeamImpact({ r }) {
   const { shifts } = useApp();
   const [data] = useData(['impact', r.id], async () => {
     if (!['tukar_jadwal', 'cuti', 'izin', 'sakit'].includes(r.type)) return null;
-    const emps = await select(supabase.from('employees').select('id,department').eq('active', true));
-    const same = emps.filter((e) => e.department === r.employee.department && e.id !== r.employee_id).map((e) => e.id);
-    if (!same.length) return null;
+    // Rekan setara: jabatan sama dengan pemohon (Team Leader ↔ Team Leader, Staff ↔ Staff) di bagian yang sama.
+    const emps = await select(supabase.from('employees').select('id,department,role').eq('active', true));
+    const me = emps.find((e) => e.id === r.employee_id);
+    const role = me && me.role;
+    const same = emps.filter((e) => e.department === r.employee.department && e.id !== r.employee_id
+      && (!role || e.role === role)).map((e) => e.id);
+    if (!same.length) return { by: {}, n: 0 };
     const sch = await select(supabase.from('schedules').select('work_date,shift_code').in('employee_id', same)
       .gte('work_date', r.date_from).lte('work_date', r.date_to));
     const by = {};
     sch.forEach((s) => { by[s.work_date] = by[s.work_date] || {}; by[s.work_date][s.shift_code] = (by[s.work_date][s.shift_code] || 0) + 1; });
-    return by;
+    return { by, n: same.length };
   });
-  if (!data || !Object.keys(data).length) return null;
+  if (!data) return null;
+  const rekan = `${r.employee.role_label || ''} ${r.employee.department || ''}`.replace(/\s+/g, ' ').trim();
   return (
     <Card>
-      <b>Rekan {r.employee.department} lain di tanggal tersebut</b>
-      {Object.entries(data).sort().slice(0, 7).map(([d, c]) => (
+      <b>Rekan {rekan} lain di tanggal tersebut</b>
+      {!data.n && <div class="mt-1 text-sm text-base-content/60">Tidak ada {rekan} lain.</div>}
+      {data.n > 0 && !Object.keys(data.by).length && <div class="mt-1 text-sm text-base-content/60">Jadwal {data.n} {rekan} lain belum ada.</div>}
+      {Object.entries(data.by).sort().slice(0, 7).map(([d, c]) => (
         <Row right={<span class="text-sm text-base-content/60">{Object.entries(c).map(([k, n]) => `${(shifts[k] && shifts[k].name) || k} ${n}`).join(' · ')}</span>}>{fmtDate(d)}</Row>
       ))}
     </Card>
