@@ -162,6 +162,9 @@ select 'tl lihat draft bawahan', count(*) from schedules where employee_id = :'s
 select pg_temp.login(5);
 select submit_request('izin', local_today()+10, local_today()+10, 'Urusan bank') as rhr \gset
 select request_qr(:rhr)->>'token' as hrtoken \gset
+reset role;  -- 0041: HR jarak jauh hanya saat jadwal BTG/L/C
+insert into schedules(employee_id, work_date, shift_code) select id, local_today(), 'BTG' from employees where user_id = '00000000-0000-0000-0000-000000000002'
+  on conflict (employee_id, work_date) do update set shift_code = 'BTG';
 select pg_temp.login(2);
 select 'hr scan', request_by_qr(:'hrtoken')->>'decide_as';
 select 'hr setujui', decide_request(:rhr, true, null, :'hrtoken')->>'status';

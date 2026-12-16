@@ -13,7 +13,7 @@ import { useApp } from '../app.jsx';
 export function PwResetList() {
   const { profile } = useApp();
   const jauhOk = useJarakJauh(profile && profile.role);
-  const sm = profile && profile.role === 'store_manager' && jauhOk;
+  const sm = profile && ['hr', 'store_manager'].includes(profile.role) && jauhOk;
   const [list, , reload] = useData(['pw-pending'], () => rpc('pw_reset_pending_v2'), { refetchInterval: 60_000 });
   const [busy, setBusy] = useState(false);
   if (!list || !list.length) return null;
@@ -38,7 +38,7 @@ export function PwResetList() {
           {sm && <a class="link link-primary mt-2 block text-center text-sm font-bold" href={`#/reset/${r.id}`}>atau scan ID card karyawan</a>}
         </Card>
       ))}
-      <p class="px-1 text-xs text-base-content/60">Reset kata sandi: karyawan harus <b>hadir di depan Anda</b> membawa ID card. Cukup Manager on duty atau HR, tanpa persetujuan atasan langsung.{sm && <> Khusus Store Manager saat jadwal Libur/Cuti: boleh menyetujui jarak jauh tanpa scan, tercatat di log audit sebagai "disetujui jarak jauh".</>}</p>
+      <p class="px-1 text-xs text-base-content/60">Reset kata sandi: karyawan harus <b>hadir di depan Anda</b> membawa ID card. Cukup Manager on duty atau HR, tanpa persetujuan atasan langsung.{sm && <> Khusus HR (jadwal BTG/Libur/Cuti) dan Store Manager (Libur/Cuti): boleh menyetujui jarak jauh tanpa scan, tercatat di log audit sebagai "disetujui jarak jauh".</>}</p>
     </div>
   );
 }
@@ -47,7 +47,7 @@ export function PwResetList() {
 export default function PwResetPage({ params, query }) {
   const { profile } = useApp();
   const bolehJauh = useJarakJauh(profile && profile.role);
-  const jauh = query && query.jauh === '1' && profile && profile.role === 'store_manager' && bolehJauh;
+  const jauh = query && query.jauh === '1' && profile && ['hr', 'store_manager'].includes(profile.role) && bolehJauh;
   const [list] = useData(['pw-pending'], () => rpc('pw_reset_pending_v2'));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);

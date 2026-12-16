@@ -67,9 +67,19 @@ select pg_temp.check('SM cuti: boleh jarak jauh', my_jarak_jauh());
 select pw_reset_resolve_v2(:rid3, null) as res3 \gset
 reset role;
 select pg_temp.check('SM tanpa scan → kode, remote', (:'res3'::jsonb->>'remote') = 'true' and (select handled_by from pw_reset_requests where id = :rid3) = :'sm');
+reset role; delete from schedules where employee_id = :'hr' and work_date = local_today();
 select pg_temp.as_(:'hr_u');
-select pg_temp.check('HR tetap boleh jarak jauh', my_jarak_jauh());
+select pg_temp.check('HR masuk kerja: tidak boleh jarak jauh', not my_jarak_jauh());
 reset role;
+delete from pw_reset_requests where employee_id = :'st' and status <> 'menunggu';
+insert into schedules(employee_id, work_date, shift_code) values (:'hr', local_today(), 'BTG') on conflict (employee_id, work_date) do update set shift_code = 'BTG';
+set role anon; select request_password_reset(:'st_nik'); reset role;
+select id as rid4 from pw_reset_requests where employee_id = :'st' and status = 'menunggu' \gset
+select pg_temp.as_(:'hr_u');
+select pg_temp.check('HR BTG: boleh jarak jauh', my_jarak_jauh());
+select pg_temp.check('HR BTG: reset tanpa scan', (pw_reset_resolve_v2(:rid4, null)->>'remote') = 'true');
+reset role;
+delete from schedules where employee_id = :'hr' and work_date = local_today();
 select pg_temp.check('0040: fungsi lama pakai jarak_jauh_ok_', (select bool_and(pg_get_functiondef(p.oid) like '%jarak_jauh_ok_%') from pg_proc p where proname in ('decide_request','pulang_decide','reg_decide','tl_note_set')));
 delete from schedules where employee_id = :'sm' and work_date = local_today();
 -- live (0040): fungsi lama ikut aturan baru
