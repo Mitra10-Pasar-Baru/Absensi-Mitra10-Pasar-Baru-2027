@@ -10,6 +10,7 @@ select id as dewi, qr_token as dewi_qr from employees where name = 'Dewi Lestari
 select id as wati from employees where name = 'Wati' \gset
 select id as andi from employees where name = 'Andi Wirawan' \gset
 select id as erik from employees where name = 'Erik Wijaya' \gset
+update employees set department = 'Sales', zone = null where id in (:'sari', :'dewi', :'wati');
 insert into shifts(code, name, start_time, end_time, is_work) values ('UK', 'Uji2', '00:01', ((now() at time zone 'Asia/Jakarta') + interval '3 hours')::time(0), true)
 on conflict (code) do update set start_time = excluded.start_time, end_time = excluded.end_time;
 delete from pulang_requests where work_date >= local_today() - 1;
